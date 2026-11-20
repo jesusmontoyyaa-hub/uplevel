@@ -41,8 +41,6 @@ yarn-error.log*
 *.tsbuildinfo
 next-env.d.ts
 
-# local database test clusters
-/.db-test/
 # supabase cli
 supabase/.branches
 supabase/.temp

@@ -50,7 +50,20 @@ Gap = Target - Actual
 
 Achievement = Actual / Target * 100
 
-For lower-is-better metrics, reverse the comparison.
+For lower-is-better metrics, reverse the comparison:
+
+Gap = Actual - Target
+
+Achievement = Target / Actual * 100
+
+Edge cases (to be covered by unit tests in Milestone 3):
+- Missing actual value: Insufficient Data.
+- Missing target: Insufficient Data.
+- Higher-is-better with Target <= 0: Insufficient Data (the ratio has no meaning).
+- Lower-is-better with Actual = 0: 100% or more achieved (at or better than target).
+- Lower-is-better with Target = 0 and Actual > 0: 0% achieved.
+- Percent metrics are stored on a 0–100 scale. "45%", "0.45" and "45" are
+  normalized before saving, and ambiguous cases are flagged in the preview.
 
 The system must support:
 - Higher-is-better metrics
@@ -68,6 +81,15 @@ Possible classifications:
 - Insufficient Data
 
 Classification must use configurable thresholds and business goals.
+
+Default thresholds (configurable per business, and optionally per KPI):
+- Achievement >= 100%: At/Above Target
+- Achievement >= 90% and < 100%: On Track
+- Achievement < 90%: Needs Attention
+- No usable actual or target value: Insufficient Data
+
+Employee-facing screens use developmental wording (for example "Development
+opportunity" instead of "Needs Attention").
 
 ## Coaching Recommendations
 
@@ -109,6 +131,11 @@ Never assume the cause of poor performance based only on a KPI.
 - Enforce organization-level data separation.
 - Only authorized managers can import team data.
 - Employees can only access their authorized personal records.
+- Store managers can only import data for the stores they are assigned to.
+  Every row is checked, even in a multi-store file.
+- Original files are stored privately and deleted automatically after 30 days
+  (or earlier by an authorized manager). Validated performance records are
+  kept separately. See docs/SECURITY_MODEL.md.
 
 ## Initial Release Restrictions
 
