@@ -1,0 +1,81 @@
+-- -----------------------------------------------------------------------------
+-- Shared test helpers (included by every test file, rolled back afterwards).
+--
+--   tests.login('maya')      act as the signed-in user maya.manager@example.com
+--   tests.login_anon()       act as a signed-out visitor
+--   tests.login_service()    act as the trusted server (service role)
+--   tests.logout()           back to the database owner (no RLS) for setup/checks
+--   tests.uid('maya')        user id      tests.org('northwind')  organization id
+--   tests.store('Downtown')  store id     tests.employee('Eli')   employee id
+--   tests.member('maya', 'northwind')    membership id
+--   tests.affected('update ...')         number of rows a statement changed
+-- -----------------------------------------------------------------------------
+create schema tests;
+grant usage on schema tests to public;
+
+create function tests.uid(p_name text) returns uuid
+language sql stable security definer set search_path = '' as $$
+  select id from auth.users where email like p_name || '.%@example.com'
+$$;
+
+create function tests.org(p_name text) returns uuid
+language sql stable security definer set search_path = '' as $$
+  select id from public.organizations where slug like p_name || '%'
+$$;
+
+create function tests.store(p_name text) returns uuid
+language sql stable security definer set search_path = '' as $$
+  select id from public.stores where name = p_name
+$$;
+
+create function tests.employee(p_first_name text) returns uuid
+language sql stable security definer set search_path = '' as $$
+  select id from public.employees where full_name like p_first_name || ' %'
+$$;
+
+create function tests.member(p_name text, p_org text) returns uuid
+language sql stable security definer set search_path = '' as $$
+  select m.id from public.organization_members m
+  where m.user_id = tests.uid(p_name) and m.organization_id = tests.org(p_org)
+$$;
+
+create function tests.login(p_name text) returns void
+language plpgsql as $$
+begin
+  perform set_config('role', 'authenticated', true);
+  perform set_config('request.jwt.claims',
+    json_build_object('sub', tests.uid(p_name), 'role', 'authenticated')::text, true);
+end $$;
+
+create function tests.login_anon() returns void
+language plpgsql as $$
+begin
+  perform set_config('role', 'anon', true);
+  perform set_config('request.jwt.claims', '{"role":"anon"}', true);
+end $$;
+
+create function tests.login_service() returns void
+language plpgsql as $$
+begin
+  perform set_config('role', 'service_role', true);
+  perform set_config('request.jwt.claims', '{"role":"service_role"}', true);
+end $$;
+
+create function tests.logout() returns void
+language plpgsql as $$
+begin
+  perform set_config('role', 'postgres', true);
+  perform set_config('request.jwt.claims', '', true);
+end $$;
+
+create function tests.affected(p_sql text) returns integer
+language plpgsql as $$
+declare
+  v_count integer;
+begin
+  execute p_sql;
+  get diagnostics v_count = row_count;
+  return v_count;
+end $$;
+
+grant execute on all functions in schema tests to public;
