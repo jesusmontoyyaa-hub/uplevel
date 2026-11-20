@@ -1,0 +1,30 @@
+@import "tailwindcss";
+
+/*
+ * UPLEVEL design tokens: premium dark theme.
+ * Use these via Tailwind classes such as bg-surface, text-muted, text-accent.
+ */
+@theme {
+  --color-background: #0a0b0b;
+  --color-surface: #141616;
+  --color-surface-raised: #1c1f1f;
+  --color-border: #2a2e2e;
+  --color-foreground: #f5f7f6;
+  --color-muted: #9aa3a0;
+  --color-accent: #3ecf8e;
+  --color-accent-strong: #2bb377;
+  --color-warning: #f2b544;
+  --color-critical: #f26a5a;
+
+  --font-sans: var(--font-geist-sans);
+  --font-mono: var(--font-geist-mono);
+}
+
+:root {
+  color-scheme: dark;
+}
+
+body {
+  background: var(--color-background);
+  color: var(--color-foreground);
+}
