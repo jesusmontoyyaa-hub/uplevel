@@ -399,3 +399,16 @@ $$;
 
 revoke all on function public.get_invitation_preview(text, text) from public, anon, authenticated;
 grant execute on function public.get_invitation_preview(text, text) to service_role;
+
+-- -----------------------------------------------------------------------------
+-- Reserved web addresses. A business slug becomes the first part of its URL,
+-- so it must not collide with the app's own pages (e.g. /login, /account).
+-- Keep in sync with RESERVED_SLUGS in src/lib/slug.ts.
+-- -----------------------------------------------------------------------------
+alter table public.organizations add constraint organizations_slug_not_reserved check (
+  slug not in (
+    'about', 'account', 'admin', 'api', 'app', 'auth', 'check-email', 'dashboard', 'forgot-password',
+    'help', 'invite', 'login', 'logout', 'manage', 'me', 'onboarding', 'organizations', 'privacy',
+    'register', 'reset-password', 'settings', 'signup', 'static', 'support', 'terms', 'www'
+  )
+);

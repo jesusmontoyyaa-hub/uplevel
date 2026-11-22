@@ -5,7 +5,7 @@ import { redirect } from "next/navigation";
 import { authErrorMessage, formatRetryAfter, GENERIC_ERROR } from "@/lib/auth/errors";
 import { requireUser } from "@/lib/auth/dal";
 import { safeNextPath } from "@/lib/auth/redirect";
-import { getAppConfig } from "@/lib/env/app-config";
+import { getSiteUrl } from "@/lib/env/app-config";
 import { formString, type FormState } from "@/lib/forms";
 import { consumeRateLimit } from "@/lib/security/rate-limit";
 import { clientIpFrom, RATE_LIMITS } from "@/lib/security/rate-limit-rules";
@@ -45,7 +45,7 @@ export async function loginAction(_prev: FormState, formData: FormData): Promise
   if (!parsed.success) {
     return { status: "error", message: "Enter your email and password.", fieldErrors: fieldErrorsOf(parsed.error), values: { email } };
   }
-  const siteUrl = getAppConfig().SITE_URL;
+  const siteUrl = getSiteUrl();
 
   const ipLimit = await consumeRateLimit("login:ip", await requestIp(), RATE_LIMITS.loginAttemptsPerIp);
   if (!ipLimit.allowed) return { ...tooMany(ipLimit.retryAfterSeconds), values: { email } };
@@ -81,7 +81,7 @@ export async function registerAction(_prev: FormState, formData: FormData): Prom
   if (!parsed.success) {
     return { status: "error", message: "Please fix the highlighted fields.", fieldErrors: fieldErrorsOf(parsed.error), values };
   }
-  const siteUrl = getAppConfig().SITE_URL;
+  const siteUrl = getSiteUrl();
 
   const ipLimit = await consumeRateLimit("signup:ip", await requestIp(), RATE_LIMITS.signupsPerIp);
   if (!ipLimit.allowed) return { ...tooMany(ipLimit.retryAfterSeconds), values };
@@ -121,7 +121,7 @@ export async function forgotPasswordAction(_prev: FormState, formData: FormData)
   if (!parsed.success) {
     return { status: "error", message: "Enter a valid email address.", fieldErrors: fieldErrorsOf(parsed.error), values: { email } };
   }
-  const siteUrl = getAppConfig().SITE_URL;
+  const siteUrl = getSiteUrl();
 
   const ipLimit = await consumeRateLimit("reset:ip", await requestIp(), RATE_LIMITS.passwordResetsPerIp);
   if (!ipLimit.allowed) return { ...tooMany(ipLimit.retryAfterSeconds), values: { email } };

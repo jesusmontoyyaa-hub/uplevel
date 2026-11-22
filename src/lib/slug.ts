@@ -16,10 +16,17 @@ export function slugify(input: string): string {
     .replace(/^-+|-+$/g, "")
     .slice(0, 48)
     .replace(/-+$/g, "");
-  if (base.length >= 3) return base;
-  return base.length === 0 ? "business" : `${base}-co`;
+  const candidate = base.length >= 3 ? base : base.length === 0 ? "business" : `${base}-co`;
+  return RESERVED_SLUGS.has(candidate) ? `${candidate}-co` : candidate;
 }
 
+/** Slugs that would collide with UPLEVEL's own pages. Mirrors the database rule. */
+export const RESERVED_SLUGS = new Set([
+  "about", "account", "admin", "api", "app", "auth", "check-email", "dashboard", "forgot-password",
+  "help", "invite", "login", "logout", "manage", "me", "onboarding", "organizations", "privacy",
+  "register", "reset-password", "settings", "signup", "static", "support", "terms", "www",
+]);
+
 export function isValidSlug(slug: string): boolean {
-  return SLUG_PATTERN.test(slug);
+  return SLUG_PATTERN.test(slug) && !RESERVED_SLUGS.has(slug);
 }

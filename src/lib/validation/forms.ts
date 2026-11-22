@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { SLUG_PATTERN } from "@/lib/slug";
+import { RESERVED_SLUGS, SLUG_PATTERN } from "@/lib/slug";
 
 /**
  * Input rules for every form. The same rules run on the server for every
@@ -58,7 +58,8 @@ export const createBusinessSchema = z.object({
     .string()
     .trim()
     .toLowerCase()
-    .regex(SLUG_PATTERN, "Use 3-48 lowercase letters, numbers or hyphens"),
+    .regex(SLUG_PATTERN, "Use 3-48 lowercase letters, numbers or hyphens")
+    .refine((slug) => !RESERVED_SLUGS.has(slug), "That web address is reserved. Try another."),
 });
 
 export const roleSchema = z.enum(["owner", "admin", "manager", "employee"]);

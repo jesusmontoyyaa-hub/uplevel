@@ -1,6 +1,6 @@
 import "server-only";
 import nodemailer from "nodemailer";
-import { getAppConfig } from "@/lib/env/app-config";
+import { getEmailConfig } from "@/lib/env/app-config";
 import type { EmailMessage } from "./templates";
 
 /**
@@ -13,7 +13,7 @@ import type { EmailMessage } from "./templates";
  *                         console instead of sending. Refused in production.
  */
 export async function sendEmail(message: EmailMessage): Promise<void> {
-  const config = getAppConfig();
+  const config = getEmailConfig();
 
   if (config.EMAIL_TRANSPORT === "log") {
     // Development convenience only. The link is printed so you can open it.

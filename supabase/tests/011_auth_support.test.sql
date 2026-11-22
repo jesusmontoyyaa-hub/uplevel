@@ -2,7 +2,7 @@
 -- assignments through invitations, and invitation/business creation limits.
 begin;
 \ir helpers/session.psql
-select plan(26);
+select plan(27);
 
 -- Rate limiting (server only) -------------------------------------------------------
 select tests.login_service();
@@ -72,6 +72,8 @@ select throws_ok($$select public.create_invitation(tests.org('northwind'), 'one.
   'UL429', null, 'more than 30 invitations an hour from one person are refused');
 
 select tests.login('nora');
+select throws_ok($$select public.create_organization('Login Co', 'login')$$, '23514', null,
+  'a business cannot take a web address used by the app itself');
 select public.create_organization('Fictional Shop ' || g, 'fictional-shop-' || g) from generate_series(1, 5) g;
 select throws_ok($$select public.create_organization('Too Many', 'too-many')$$, 'UL429', null,
   'a person cannot create more than 5 businesses a day');

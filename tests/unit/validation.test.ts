@@ -62,6 +62,12 @@ describe("business slugs", () => {
     expect(isValidSlug(slug)).toBe(true);
   });
 
+  it("never produces or accepts a slug that collides with app pages", () => {
+    expect(slugify("Login")).toBe("login-co");
+    expect(isValidSlug("account")).toBe(false);
+    expect(createBusinessSchema.safeParse({ name: "X", slug: "organizations" }).success).toBe(false);
+  });
+
   it("rejects unsafe slugs in the form", () => {
     expect(createBusinessSchema.safeParse({ name: "X", slug: "../admin" }).success).toBe(false);
     expect(createBusinessSchema.safeParse({ name: "X", slug: "-bad-" }).success).toBe(false);
