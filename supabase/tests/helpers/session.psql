@@ -10,6 +10,9 @@
 --   tests.member('maya', 'northwind')    membership id
 --   tests.affected('update ...')         number of rows a statement changed
 -- -----------------------------------------------------------------------------
+-- Real Supabase ships pgTAP but does not enable it by default.
+create extension if not exists pgtap with schema extensions;
+
 create schema tests;
 grant usage on schema tests to public;
 
