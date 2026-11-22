@@ -53,7 +53,7 @@ export function InviteForm({
     <form action={formAction} className="flex flex-col gap-4" noValidate key={state.status === "success" ? state.message : "invite"}>
       <FormAlert state={state} />
       <div className="flex flex-col gap-1.5">
-        <label htmlFor="invite-role" className="text-sm font-medium">Role</label>
+        <label htmlFor="invite-role" className="text-sm font-medium">Invite as</label>
         <select id="invite-role" name="role" value={role} onChange={(e) => setRole(e.target.value as AppRole)} className={selectClass}>
           {roles.map((r) => <option key={r} value={r}>{ROLE_LABELS[r]}</option>)}
         </select>
@@ -99,7 +99,7 @@ export function RoleForm({ action, memberId, current, options }: { action: FormA
   return (
     <form action={formAction} className="flex flex-wrap items-center gap-2">
       <input type="hidden" name="memberId" value={memberId} />
-      <label className="sr-only" htmlFor={`role-${memberId}`}>Role</label>
+      <label className="sr-only" htmlFor={`role-${memberId}`}>New role</label>
       <select id={`role-${memberId}`} name="role" defaultValue={current} className={`${selectClass} py-1 text-sm`}>
         {options.map((r) => <option key={r} value={r}>{ROLE_LABELS[r]}</option>)}
       </select>

@@ -1,5 +1,5 @@
 # Runs on every push and pull request. Nothing here deploys anything or
-# touches a real Supabase project. No secrets are needed.
+# touches a hosted Supabase project. No repository secrets are used.
 name: CI
 
 on:
@@ -15,8 +15,17 @@ concurrency:
 
 jobs:
   app:
-    name: App (lint, types, unit tests, build)
+    name: App (lint, types, unit tests, build, smoke)
     runs-on: ubuntu-24.04
+    env:
+      # Fictional placeholder values: the build must not need real keys.
+      NEXT_PUBLIC_SUPABASE_URL: http://127.0.0.1:54321
+      NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: sb_publishable_ci_placeholder_000000
+      SUPABASE_SECRET_KEY: sb_secret_ci_placeholder_0000000000
+      SITE_URL: http://127.0.0.1:3000
+      EMAIL_TRANSPORT: smtp
+      SMTP_HOST: 127.0.0.1
+      SMTP_PORT: "54325"
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
@@ -28,15 +37,13 @@ jobs:
       - run: pnpm lint
       - run: pnpm typecheck
       - run: pnpm test
-      - name: Build
-        run: pnpm build
-        env:
-          # Fictional placeholder values: the build must not need real keys.
-          NEXT_PUBLIC_SUPABASE_URL: http://127.0.0.1:54321
-          NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: sb_publishable_ci_placeholder_000000
+      - run: pnpm build
+      - run: pnpm exec playwright install --with-deps chromium
+      - name: Browser smoke tests (no database)
+        run: pnpm test:e2e --project smoke
 
   database:
-    name: Database security tests (pgTAP)
+    name: Database security tests (pgTAP, plain PostgreSQL 16)
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
@@ -48,3 +55,70 @@ jobs:
         run: bash scripts/db-test.sh
         env:
           PG_BIN: /usr/lib/postgresql/16/bin
+
+  supabase:
+    name: Real Supabase (pgTAP, API security, browser flows)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Install pg_prove
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libtap-parser-sourcehandler-pgtap-perl postgresql-client
+
+      - name: Start local Supabase (applies migrations and fictional seed)
+        id: supabase
+        run: pnpm exec supabase start -x realtime,studio,edge-runtime,logflare,vector,postgres-meta,supavisor
+
+      - name: Export local Supabase connection details
+        run: |
+          node scripts/ci/supabase-env.mjs >> "$GITHUB_ENV"
+          {
+            echo "SITE_URL=http://127.0.0.1:3000"
+            echo "EMAIL_TRANSPORT=smtp"
+            echo "SMTP_HOST=127.0.0.1"
+            echo "SMTP_PORT=54325"
+          } >> "$GITHUB_ENV"
+
+      - name: pgTAP security tests on real Supabase
+        if: ${{ !cancelled() && steps.supabase.outcome == 'success' }}
+        run: pg_prove -h 127.0.0.1 -p 54322 -U postgres -d postgres --ext .sql supabase/tests/*.test.sql
+        env:
+          PGPASSWORD: postgres
+
+      - name: API security tests on real Supabase (Auth, PostgREST, Storage)
+        if: ${{ !cancelled() && steps.supabase.outcome == 'success' }}
+        run: pnpm test:integration
+
+      - name: Build app against local Supabase
+        if: ${{ !cancelled() && steps.supabase.outcome == 'success' }}
+        run: pnpm build
+
+      - name: Browser flows on real Supabase
+        if: ${{ !cancelled() && steps.supabase.outcome == 'success' }}
+        run: |
+          pnpm exec playwright install --with-deps chromium
+          pnpm test:e2e
+        env:
+          E2E_SUPABASE: "1"
+
+      - name: Supabase Auth logs (on failure)
+        if: ${{ failure() }}
+        run: docker logs --tail 150 supabase_auth_uplevel || true
+
+      - name: Upload Playwright report (on failure)
+        if: ${{ failure() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: |
+            playwright-report/
+            test-results/
+          retention-days: 7
