@@ -24,7 +24,7 @@ test("registration form validates input on the server", async ({ page }) => {
   await page.getByLabel("Password", { exact: true }).fill("short");
   await page.getByLabel("Confirm password").fill("different");
   await page.getByRole("button", { name: "Create account" }).click();
-  await expect(page.getByRole("alert").first()).toContainText("Please fix the highlighted fields");
+  await expect(page.getByText("Please fix the highlighted fields.")).toBeVisible();
   await expect(page.getByText("Enter a valid email address")).toBeVisible();
   await expect(page.getByText("Use at least 12 characters")).toBeVisible();
 });

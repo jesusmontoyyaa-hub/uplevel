@@ -196,7 +196,7 @@ test("an employee can reset a forgotten password", async ({ browser }) => {
   await page.getByRole("button", { name: "Sign out" }).click();
   await expect(page).toHaveURL(/\/login/);
   await login(page, people.employee.email, PASSWORD);
-  await expect(page.getByRole("alert")).toContainText("Email or password is incorrect");
+  await expect(page.getByText("Email or password is incorrect.")).toBeVisible();
   await login(page, people.employee.email, NEW_PASSWORD);
   await expect(page).toHaveURL(new RegExp(`/${slug}/me`));
   await page.context().close();
@@ -206,11 +206,11 @@ test("repeated failed sign-ins are locked out", async ({ browser }) => {
   const page = await freshPage(browser);
   for (let attempt = 1; attempt <= 5; attempt++) {
     await login(page, people.admin.email, `Wrong-password-${attempt}x`);
-    await expect(page.getByRole("alert")).toContainText("Email or password is incorrect");
+    await expect(page.getByText("Email or password is incorrect.")).toBeVisible();
   }
   // Even the right password is refused while the account is locked.
   await login(page, people.admin.email, PASSWORD);
-  await expect(page.getByRole("alert")).toContainText("Too many attempts");
+  await expect(page.getByText(/Too many attempts/)).toBeVisible();
   await expect(page).toHaveURL(/\/login/);
   await page.context().close();
 });

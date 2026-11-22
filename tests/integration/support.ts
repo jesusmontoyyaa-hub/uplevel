@@ -50,6 +50,12 @@ export async function createUser(name: string, options_: { confirmed?: boolean }
   return { id: data.user.id, email, client };
 }
 
+/** Await a Supabase write that must succeed (it may return no data). */
+export async function mustSucceed(promise: PromiseLike<{ error: { message: string } | null }>, label: string): Promise<void> {
+  const { error } = await promise;
+  if (error) throw new Error(`${label}: ${error.message}`);
+}
+
 /** Await a Supabase call that must succeed and return data. */
 export async function must<T>(
   promise: PromiseLike<{ data: T; error: { message: string } | null }>,

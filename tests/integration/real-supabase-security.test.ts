@@ -1,5 +1,5 @@
 import { beforeAll, describe, expect, it } from "vitest";
-import { adminClient, anonClient, createUser, must, RUN, testEmail, type TestUser } from "./support";
+import { adminClient, anonClient, createUser, must, mustSucceed, RUN, testEmail, type TestUser } from "./support";
 
 /**
  * Security checks against a REAL Supabase stack: Supabase Auth issues the
@@ -80,14 +80,14 @@ beforeAll(async () => {
     "session",
   );
   sessionId = session.id;
-  await must(
+  await mustSucceed(
     employee.client.from("coaching_messages").insert({
       organization_id: orgA, session_id: sessionId, employee_id: employeeE1, role: "employee", content: "This is private practice.",
     }),
     "employee message",
   );
   // The AI coach's reply is written by the trusted server.
-  await must(
+  await mustSucceed(
     adminClient().from("coaching_messages").insert({
       organization_id: orgA, session_id: sessionId, employee_id: employeeE1, role: "coach", content: "Let's practise together.",
     }),
@@ -200,7 +200,7 @@ describe("invitations (real API)", () => {
       ownerA.client.rpc("create_invitation", { p_organization_id: orgA, p_email: late.email, p_role: "manager" }),
       "invite",
     );
-    await must(
+    await mustSucceed(
       adminClient().from("invitations").update({ expires_at: new Date(Date.now() - 60_000).toISOString() }).eq("email", late.email).eq("organization_id", orgA),
       "expire",
     );
