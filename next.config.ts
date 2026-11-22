@@ -10,8 +10,9 @@ const securityHeaders = [
 ];
 
 const nextConfig: NextConfig = {
-  cacheComponents: true,
-  partialPrefetching: true,
+  // Cache Components is deliberately OFF: almost every UPLEVEL page depends on
+  // who is signed in, and per-user data must never be cached and shown to
+  // someone else. Pages are rendered per request instead. See docs/adr/0007.
   poweredByHeader: false,
   turbopack: {
     rules: {
