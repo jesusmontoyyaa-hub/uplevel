@@ -2,8 +2,8 @@
 
 **Status:** accepted (Milestone 1)
 
-- **Next.js 16 App Router.** Middleware is now called `proxy.ts`, and
-  `cacheComponents` is enabled. Read `node_modules/next/dist/docs/` before
+- **Next.js 16 App Router.** Middleware is now called `proxy.ts`.
+  `cacheComponents` was enabled at first and is now disabled (see 0007). Read `node_modules/next/dist/docs/` before
   using an unfamiliar API (see `AGENTS.md`).
 - **pnpm.** npm's installer crashed on this dependency set. pnpm also refuses
   to run install scripts from dependencies unless they are listed in

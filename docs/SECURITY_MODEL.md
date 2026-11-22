@@ -75,6 +75,19 @@ one. Being a manager in Business A gives no rights in Business B.
 - The server parser (Milestone 5) must re-check the real file type, never run
   formulas, and enforce row and column limits.
 
+## Sign-in and invitations
+
+See [adr/0008](adr/0008-authentication-flows.md) for details. In short:
+- Email and password sign-in with required email confirmation and
+  12-character passwords. Error messages never reveal whether an account exists.
+- Every page and action checks the signed-in user on the server. The business
+  comes from the URL and is checked against the user's memberships. The
+  browser never supplies organization IDs.
+- Invitations expire, are single-use, and work only for the invited, verified
+  email address. Only a hash of the token is stored.
+- Repeated logins, sign-ups, password resets, invitations and invitation
+  attempts are limited.
+
 ## Secrets
 
 - `NEXT_PUBLIC_*` variables reach the browser. Only the Supabase URL and the
