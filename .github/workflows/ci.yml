@@ -79,7 +79,7 @@ jobs:
 
       - name: Export local Supabase connection details
         run: |
-          node scripts/ci/supabase-env.mjs >> "$GITHUB_ENV"
+          node scripts/ci/supabase-env.mjs "$GITHUB_ENV"
           {
             echo "SITE_URL=http://127.0.0.1:3000"
             echo "EMAIL_TRANSPORT=smtp"

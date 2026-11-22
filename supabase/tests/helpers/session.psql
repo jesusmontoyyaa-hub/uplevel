@@ -11,6 +11,7 @@
 --   tests.affected('update ...')         number of rows a statement changed
 -- -----------------------------------------------------------------------------
 -- Real Supabase ships pgTAP but does not enable it by default.
+set client_min_messages = warning;
 create extension if not exists pgtap with schema extensions;
 
 create schema tests;
