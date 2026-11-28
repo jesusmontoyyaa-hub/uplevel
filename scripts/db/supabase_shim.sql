@@ -122,3 +122,20 @@ begin
 end
 $$;
 grant execute on function storage.foldername(text) to anon, authenticated, service_role;
+
+-- Real Supabase refuses direct SQL deletes from storage tables: files must be
+-- deleted through the Storage API (which also removes the stored bytes).
+-- Recreated here so tests on plain PostgreSQL behave the same way.
+create or replace function storage.protect_delete() returns trigger
+language plpgsql as $$
+begin
+  if coalesce(current_setting('storage.allow_delete_query', true), 'false') <> 'true' then
+    raise exception 'Direct deletion from storage tables is not allowed. Use the Storage API instead.'
+      using hint = 'This prevents accidental data loss from orphaned objects.', errcode = '42501';
+  end if;
+  return null;
+end;
+$$;
+
+create trigger protect_objects_delete before delete on storage.objects
+  for each statement execute function storage.protect_delete();

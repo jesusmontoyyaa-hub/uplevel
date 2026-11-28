@@ -54,7 +54,10 @@ Never point a local `.env.local` at a production project, and never commit it.
 | `pnpm build` | Production build |
 | `pnpm db:test` | **Database security tests**: creates a throwaway PostgreSQL database, applies every migration and the fictional seed, then runs the pgTAP tests in `supabase/tests`. Needs PostgreSQL 15+ server binaries, pgTAP and `pg_prove` (Ubuntu: `apt-get install postgresql-16-pgtap`). No Docker needed. |
 
-CI (`.github/workflows/ci.yml`) runs all of these on every push. It never deploys.
+CI (`.github/workflows/ci.yml`) runs all of these on every push. The database
+security tests run twice: on plain PostgreSQL with a test-only stand-in for
+Supabase, and on a **real local Supabase** started on the CI machine. CI never
+deploys, and neither run touches a hosted Supabase project.
 
 ## Repository layout
 
