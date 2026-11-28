@@ -65,9 +65,11 @@ Never point a local `.env.local` at a production project, and never commit it.
 | `E2E_SUPABASE=1 pnpm test:e2e` | Full browser flows (register, confirm, invite, reset password...) against a **running local Supabase**. Run `pnpm build` first. |
 | `pnpm db:test` | **Database security tests**: creates a throwaway PostgreSQL database, applies every migration and the fictional seed, then runs the pgTAP tests in `supabase/tests`. Needs PostgreSQL 15+ server binaries, pgTAP and `pg_prove` (Ubuntu: `apt-get install postgresql-16-pgtap`). No Docker needed. |
 
-CI (`.github/workflows/ci.yml`) runs all of these on every push. Its
-**Real Supabase** job starts a local Supabase on the CI machine and runs the
-pgTAP, API and browser tests against it. CI never deploys.
+CI (`.github/workflows/ci.yml`) runs all of these on every push. The database
+security tests run twice: on plain PostgreSQL with a test-only stand-in for
+Supabase, and in the **Real Supabase** job, which starts a local Supabase on the
+CI machine and also runs the API and browser tests against it. CI never
+deploys, and neither run touches a hosted Supabase project.
 
 ## Repository layout
 

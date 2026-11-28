@@ -23,6 +23,9 @@ checked by deliberately breaking policies and confirming tests fail.
 
 ## Consequences
 - CI needs only PostgreSQL and pgTAP, not Docker.
-- The shim is not full Supabase. Before any hosted environment exists
-  (Milestone 9), the same suites must also run with `supabase test db` against
-  the real local Supabase stack.
+- The shim is not full Supabase, so CI also runs the same suites against a
+  real local Supabase started on the CI machine (job "real local Supabase").
+  The first such run found that real Supabase blocks plain-SQL deletes from
+  `storage.objects`; the shim now copies that protection.
+- Neither run is a hosted Supabase project. Before any hosted environment is
+  used (Milestone 9), the suites must also be run against hosted staging.

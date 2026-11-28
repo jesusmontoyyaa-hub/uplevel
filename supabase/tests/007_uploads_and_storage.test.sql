@@ -1,8 +1,16 @@
 -- Spreadsheet uploads: private storage, fixed paths, 30-day file retention.
 begin;
 \ir helpers/session.psql
-select diag(coalesce((select pg_get_functiondef('storage.protect_delete'::regproc)), 'no storage.protect_delete'));
-select plan(26);
+select plan(27);
+
+-- Real Supabase protects storage.objects from plain-SQL deletes (files must
+-- be deleted through the Storage API). The test shim recreates the same
+-- protection; make sure it is present wherever these tests run.
+select ok(exists(
+  select 1 from pg_trigger t join pg_proc p on p.oid = t.tgfoid
+  join pg_namespace n on n.oid = p.pronamespace
+  where t.tgrelid = 'storage.objects'::regclass and n.nspname = 'storage' and p.proname = 'protect_delete'
+), 'storage.objects is protected against plain-SQL deletes');
 
 select tests.login('maya');
 insert into public.performance_uploads (organization_id, store_id, original_file_name, file_format, file_size_bytes, sha256)
