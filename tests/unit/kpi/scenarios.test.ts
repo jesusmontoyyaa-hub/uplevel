@@ -49,7 +49,7 @@ describe("Northwind Wireless, Downtown store, November (fictional)", () => {
     expect(a.biggestOpportunity?.explanation).toBe(
       "Device protection attach is 22% against a target of 30% (73.33% of target). " +
         "That is 8 percentage points below the target. " +
-        "It is a priority because it is below the 90% On Track threshold, and it has the largest gap to target among this employee's KPIs. " +
+        "It is a priority because it is below the On Track threshold (90% of target), and it is the furthest below target among this employee's KPIs (measured as a percentage of each target). " +
         "Reaching 27% would move it to On Track, and 30% would reach At/Above Target.",
     );
     expect(a.coachingPriorities[1].improvement).toEqual({ onTrackValue: 36, atTargetValue: 40 });
@@ -72,7 +72,7 @@ describe("Northwind Wireless, Downtown store, November (fictional)", () => {
     expect(a.coachingPriorities).toEqual([]);
     expect(a.biggestOpportunity).toBeNull();
     expect(a.strengths[0].metric.key).toBe("returns"); // 0 returns: unbounded achievement
-    expect(formatAchievement(a.strengths[0]).text).toBe("1000%+");
+    expect(formatAchievement(a.strengths[0]).text).toBe("1,000%+");
   });
 
   it("Noah Newhire: a partial first month is reported honestly, not guessed", () => {

@@ -40,6 +40,8 @@ export type PriorityReason =
   | "on_track_gap" // below target but within the On Track range
   | "requested_at_or_above_target"
   | "highest_priority" // ranked first
+  | "largest_shortfall" // ranked first AND furthest below target of all below-target KPIs
+  | "weights_applied" // ranked first, and priority weights affected the order
   | "weighted"; // the KPI has a priority weight other than 1
 
 export type Improvement = {
@@ -112,6 +114,15 @@ type Candidate = { evaluation: KpiEvaluation; shortfallPct: number; weight: numb
 
 export function rankCoachingPriorities(evaluations: readonly KpiEvaluation[], options: PriorityOptions = {}): PriorityRanking {
   const opts = validateOptions(options);
+  const keys = new Set<string>();
+  for (const evaluation of evaluations) {
+    if (keys.has(evaluation.metric.key)) {
+      // Two evaluations for one KPI must be resolved first (analyzeEmployeePerformance
+      // marks them Insufficient Data); never rank both.
+      throw new KpiConfigurationError(`KPI "${evaluation.metric.key}" appears more than once`);
+    }
+    keys.add(evaluation.metric.key);
+  }
   const notPrioritized: PriorityRanking["notPrioritized"] = [];
   const candidates: Candidate[] = [];
 
@@ -149,6 +160,14 @@ export function rankCoachingPriorities(evaluations: readonly KpiEvaluation[], op
     return compareMetrics(a.evaluation.metric, b.evaluation.metric);
   });
 
+  // The largest shortfall among ALL below-target KPIs with data, so the
+  // explanation only claims "furthest below target" when it is true.
+  const belowTargetShortfalls = ordered
+    .filter((e) => (e.classification === "needs_attention" || e.classification === "on_track") && e.achievementPct !== null)
+    .map((e) => e.thresholds.atTargetPct - (e.achievementPct as number));
+  const largestShortfall = belowTargetShortfalls.length > 0 ? Math.max(...belowTargetShortfalls) : null;
+  const weightsApplied = candidates.some((c) => c.weight !== 1);
+
   const selected = candidates.slice(0, opts.maxPriorities);
   for (const skipped of candidates.slice(opts.maxPriorities)) {
     notPrioritized.push({ metricKey: skipped.evaluation.metric.key, reason: "beyond_maximum" });
@@ -160,7 +179,13 @@ export function rankCoachingPriorities(evaluations: readonly KpiEvaluation[], op
     const reasons: PriorityReason[] = [
       classification === "needs_attention" ? "needs_attention" : classification === "on_track" ? "on_track_gap" : "requested_at_or_above_target",
     ];
-    if (index === 0 && classification !== "at_or_above_target") reasons.push("highest_priority");
+    if (index === 0 && classification !== "at_or_above_target") {
+      reasons.push("highest_priority");
+      if (largestShortfall !== null && Math.abs(candidate.shortfallPct - largestShortfall) <= COMPARISON_TOLERANCE) {
+        reasons.push("largest_shortfall");
+      }
+      if (weightsApplied) reasons.push("weights_applied");
+    }
     if (candidate.weight !== 1) reasons.push("weighted");
 
     const improvement: Improvement = {

@@ -1,5 +1,5 @@
 import { readdirSync, readFileSync, statSync } from "node:fs";
-import { join } from "node:path";
+import { join, sep } from "node:path";
 import { describe, expect, it } from "vitest";
 
 /**
@@ -13,6 +13,10 @@ function sourceFiles(dir: string): string[] {
     return /\.(ts|tsx)$/.test(name) && !name.endsWith(".test.ts") ? [path] : [];
   });
 }
+
+// Anything that reads the clock, environment, randomness, network, filesystem
+// or loads code dynamically would make the KPI engine non-deterministic.
+const IMPURE = /\b(process\.env|Date\.now|new Date\(\)|Math\.random|fetch\(|require\(|import\(|performance\.now|crypto\b)/;
 
 const files = sourceFiles(join(process.cwd(), "src")).map((path) => ({ path, text: readFileSync(path, "utf8") }));
 
@@ -51,13 +55,26 @@ describe("privacy guards", () => {
   });
 
   it("the KPI engine is pure: it imports only its own modules", () => {
-    const engine = files.filter((f) => f.path.includes(`${join("src", "lib", "kpi")}`));
+    const engine = files.filter((f) => f.path.includes(`${join("src", "lib", "kpi")}${sep}`));
     expect(engine.length).toBeGreaterThanOrEqual(10);
     for (const f of engine) {
-      const imports = [...f.text.matchAll(/^\s*(?:import|export)[^;]*?from\s+["']([^"']+)["']/gm)].map((m) => m[1]);
+      const imports = [
+        ...[...f.text.matchAll(/^\s*(?:import|export)[^;]*?from\s+["']([^"']+)["']/gm)].map((m) => m[1]),
+        ...[...f.text.matchAll(/^\s*import\s+["']([^"']+)["']/gm)].map((m) => m[1]), // side-effect imports
+      ];
       for (const specifier of imports) expect(specifier, `${f.path} imports ${specifier}`).toMatch(/^\.\//);
-      expect(f.text, f.path).not.toMatch(/\b(process\.env|Date\.now|new Date\(\)|Math\.random|fetch\()/);
+      expect(f.text, f.path).not.toMatch(IMPURE);
     }
+  });
+
+  it("the purity check catches every impure pattern it is meant to", () => {
+    for (const sample of [
+      "process.env.X", "Date.now()", "new Date()", "Math.random()", "fetch(url)",
+      "require('fs')", "await import('./x')", "performance.now()", "crypto.randomUUID()", "globalThis.crypto",
+    ]) {
+      expect(sample).toMatch(IMPURE);
+    }
+    expect("const total = add(a, b);").not.toMatch(IMPURE);
   });
 
   it("the admin client is only used where documented", () => {
