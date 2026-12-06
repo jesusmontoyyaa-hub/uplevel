@@ -7,6 +7,7 @@ import {
   employeeIdentityKey,
   headerSignatureText,
   importMappingSchema,
+  mappingFromForm,
   matchStore,
   suggestMapping,
   templateMapping,
@@ -292,5 +293,39 @@ describe("validateRows", () => {
     expect(validateRows(input([], {}))).toMatchObject({ ok: false });
     const stale = input([["Eli Example"]], { wide: [{ metricId: id(99), actual: 3 }] });
     expect(validateRows(stale)).toMatchObject({ ok: false, message: expect.stringContaining("no longer exists") });
+  });
+});
+
+describe("mappingFromForm", () => {
+  const form = (fields: Record<string, string>) => (name: string) => fields[name] ?? "";
+  const base = { headerRow: "2", layout: "wide", employeeName: "0", store: "2", periodKind: "file", periodStart: "2026-11-01", periodEnd: "2026-11-30" };
+
+  it("builds a wide mapping and keeps earlier per-upload choices", () => {
+    const result = mappingFromForm(form({ ...base, [`actual:${LINES}`]: "4", [`target:${LINES}`]: "5", [`actual:${ATTACH}`]: "3" }), [ATTACH, LINES], {
+      employeeLinks: { "name:zed": "skip" }, percentScale: { [ATTACH]: "fraction" },
+    });
+    expect(result).toEqual({
+      ok: true,
+      mapping: expect.objectContaining({
+        headerRow: 2, layout: "wide", employee: { name: 0 }, store: 2,
+        period: { kind: "file", start: "2026-11-01", end: "2026-11-30" },
+        wide: [{ metricId: ATTACH, actual: 3 }, { metricId: LINES, actual: 4, target: 5 }],
+        employeeLinks: { "name:zed": "skip" }, percentScale: { [ATTACH]: "fraction" },
+      }),
+    });
+  });
+
+  it("builds a long mapping with a period column", () => {
+    const result = mappingFromForm(form({ ...base, layout: "long", periodKind: "column", periodColumn: "1", longMetric: "3", longActual: "4" }), [LINES]);
+    expect(result).toMatchObject({ ok: true, mapping: { layout: "long", long: { metric: 3, actual: 4 }, period: { kind: "column", column: 1 } } });
+  });
+
+  it("explains what is missing", () => {
+    expect(mappingFromForm(form({ ...base, employeeName: "" , [`actual:${LINES}`]: "4" }), [LINES])).toEqual({ ok: false, message: "Choose a column that identifies the employee" });
+    expect(mappingFromForm(form(base), [LINES])).toEqual({ ok: false, message: "Choose at least one KPI column" });
+    expect(mappingFromForm(form({ ...base, periodEnd: "", [`actual:${LINES}`]: "4" }), [LINES])).toMatchObject({ ok: true });
+    expect(mappingFromForm(form({ ...base, periodKind: "column", [`actual:${LINES}`]: "4" }), [LINES])).toEqual({ ok: false, message: "Choose the reporting period column(s)." });
+    expect(mappingFromForm(form({ ...base, layout: "long", longMetric: "3" }), [LINES])).toEqual({ ok: false, message: "Choose the KPI column and the value column." });
+    expect(mappingFromForm(form({ ...base, store: "999", [`actual:${LINES}`]: "4" }), [LINES])).toMatchObject({ ok: false });
   });
 });

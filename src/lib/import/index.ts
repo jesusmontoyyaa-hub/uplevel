@@ -13,3 +13,4 @@ export * from "./dates";
 export * from "./mapping";
 export * from "./match";
 export * from "./validate";
+export * from "./form";

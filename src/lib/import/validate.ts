@@ -37,7 +37,14 @@ export type IssueCode =
   | "unknown_kpi" | "kpi_disabled" | "invalid_target" | "missing_target" | "partial_target"
   | "duplicate" | "no_values";
 
-export type Issue = { code: IssueCode; severity: IssueSeverity; message: string; metricId?: string };
+export type Issue = {
+  code: IssueCode;
+  severity: IssueSeverity;
+  message: string;
+  metricId?: string;
+  /** For unknown/ambiguous employees: the identity to link or skip, and how the file wrote it. */
+  identity?: { key: string; label: string };
+};
 
 export type RowStatus = "valid" | "warning" | "error" | "skipped";
 
@@ -189,8 +196,12 @@ export function validateRows(input: ValidationInput): ValidationResult {
         };
         entry.rows.push(row.rowNumber);
         unmatched.set(identityKey!, entry);
-        if (match.kind === "unknown") error("unknown_employee", `"${label}" is not on the roster. Link it to an employee, or skip it.`);
-        else error("ambiguous_employee", `"${label}" matches more than one employee. Choose the right one.`);
+        const identityRef = { key: identityKey!, label };
+        if (match.kind === "unknown") {
+          issues.push({ code: "unknown_employee", severity: "error", message: `"${label}" is not on the roster. Link it to an employee, or skip it.`, identity: identityRef });
+        } else {
+          issues.push({ code: "ambiguous_employee", severity: "error", message: `"${label}" matches more than one employee. Choose the right one.`, identity: identityRef });
+        }
       }
     }
     if (employee?.archived) warn("archived_employee", `${employee.fullName} is archived`);
@@ -202,7 +213,7 @@ export function validateRows(input: ValidationInput): ValidationResult {
       const m = matchStore(storeText, input.stores);
       if (m.kind === "matched") storeId = m.store.id;
       else if (m.kind === "ambiguous") error("ambiguous_store", `"${storeText}" matches more than one store`);
-      else error("unknown_store", `"${storeText}" is not one of your business's stores`);
+      else error("unknown_store", `"${storeText}" is not a store you can import for. Check the store name or code.`);
     } else if (input.uploadStoreId) {
       storeId = input.uploadStoreId;
     } else if (employee?.storeId) {
