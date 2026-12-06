@@ -3,6 +3,7 @@ import { requireManagerPortal } from "@/lib/auth/dal";
 import { MAX_FILE_BYTES, MAX_UPLOAD_REQUEST_BYTES } from "@/lib/import";
 import { consumeRateLimit } from "@/lib/security/rate-limit";
 import { RATE_LIMITS } from "@/lib/security/rate-limit-rules";
+import { isSameOriginRequest } from "@/lib/security/same-origin";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { uuidSchema } from "@/lib/validation/forms";
 import { createUpload } from "@/server/import/service";
@@ -22,11 +23,6 @@ import { createUpload } from "@/server/import/service";
 
 const json = (status: number, body: { ok: boolean; message?: string; uploadId?: string }) => NextResponse.json(body, { status });
 
-function sameOrigin(request: NextRequest): boolean {
-  const origin = request.headers.get("origin");
-  if (origin) return origin === request.nextUrl.origin;
-  return request.headers.get("sec-fetch-site") === "same-origin";
-}
 
 /** Read the body, stopping as soon as it passes `limit` bytes. */
 async function readLimited(request: NextRequest, limit: number): Promise<Uint8Array | null> {
@@ -51,7 +47,7 @@ async function readLimited(request: NextRequest, limit: number): Promise<Uint8Ar
 }
 
 export async function POST(request: NextRequest, { params }: RouteContext<"/[orgSlug]/manage/uploads/submit">) {
-  if (!sameOrigin(request)) return json(403, { ok: false, message: "This request was refused." });
+  if (!isSameOriginRequest(request.headers)) return json(403, { ok: false, message: "This request was refused." });
   const { orgSlug } = await params;
   const membership = await requireManagerPortal(orgSlug);
 
