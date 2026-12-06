@@ -89,7 +89,9 @@ export default async function UploadDetailPage({ params }: PageProps<"/[orgSlug]
   const storeName = new Map(context.stores.map((s) => [s.id, s.name]));
   const counts = planCounts(plan);
   const errorRows = rows.filter((r) => r.status === "error").length;
-  const issueRows = rows.filter((r) => r.issues.some((i) => i.severity !== "info") || r.status === "skipped");
+  // The title and column-name rows aren't data, so they aren't listed.
+  const issueRows = rows.filter((r) => !r.issues.some((i) => i.code === "header" || i.code === "before_header")
+    && (r.issues.some((i) => i.severity !== "info") || r.status === "skipped"));
 
   // Employees to link or skip, grouped by how the file wrote them.
   const unmatched = new Map<string, { label: string; rows: number[] }>();

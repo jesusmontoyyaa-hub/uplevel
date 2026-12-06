@@ -28,6 +28,8 @@ export default defineConfig({
           { name: "auth", testMatch: /flows\.spec\.ts/, use: { ...devices["Desktop Chrome"] } },
           // Business settings, markets, KPIs and goals (includes a phone-sized screen).
           { name: "settings", testMatch: /settings\.spec\.ts/, use: { ...devices["Desktop Chrome"] } },
+          // Spreadsheet upload, mapping, preview and import (includes a phone-sized screen).
+          { name: "imports", testMatch: /imports\.spec\.ts/, use: { ...devices["Desktop Chrome"] } },
         ]
       : []),
   ],

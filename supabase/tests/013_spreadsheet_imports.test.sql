@@ -114,8 +114,8 @@ delete from public.performance_record_history where record_id = :'raced';
 -- The import ---------------------------------------------------------------------------------------------
 select tests.login('maya');
 select is((select public.import_upload(:'up', 1, 2, true)),
-  '{"added": 1, "replaced": 2, "unchanged": 1, "skipped_rows": 3}'::jsonb,
-  'Maya imports: 1 new, 2 replaced, 1 unchanged, 3 rows skipped (header, error, not her store)');
+  '{"added": 1, "replaced": 2, "unchanged": 1, "skipped_rows": 2}'::jsonb,
+  'Maya imports: 1 new, 2 replaced, 1 unchanged, 2 data rows skipped (error, not her store; the header row is not counted)');
 
 select results_eq($$select actual_value, target_value, source_row_number from public.performance_records
   where employee_id = tests.employee('Eli') and period_start = '2026-10-01' order by metric_id$$,

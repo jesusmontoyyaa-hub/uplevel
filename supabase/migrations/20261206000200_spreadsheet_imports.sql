@@ -487,8 +487,11 @@ begin
 
   v_summary := jsonb_build_object(
     'added', v_added, 'replaced', v_replaced, 'unchanged', v_unchanged,
+    -- Data rows not imported. The title and column-name rows aren't data.
     'skipped_rows', (select count(*) from public.upload_rows
-                     where upload_id = p_upload_id and status in ('error', 'skipped'))
+                     where upload_id = p_upload_id and status in ('error', 'skipped')
+                       and not issues @> '[{"code": "header"}]'
+                       and not issues @> '[{"code": "before_header"}]')
   );
   update public.performance_uploads
   set status = 'imported', imported_at = now(), import_summary = v_summary
