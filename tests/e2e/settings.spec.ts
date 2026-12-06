@@ -104,9 +104,9 @@ test.describe("owner on desktop", () => {
     await page.getByRole("listitem").filter({ hasText: "Main Street" }).getByRole("button", { name: "Move" }).click();
     // The store's row moves into the market's card (its form re-mounts there,
     // so the outcome itself is the confirmation).
-    await expect(page.getByTestId("market").getByText("Main Street")).toBeVisible();
+    await expect(page.getByTestId("market").getByTestId("market-store").filter({ hasText: "Main Street" })).toBeVisible();
     await page.reload();
-    await expect(page.getByTestId("market").getByText("Main Street")).toBeVisible();
+    await expect(page.getByTestId("market").getByTestId("market-store").filter({ hasText: "Main Street" })).toBeVisible();
   });
 
   test("adds a KPI; a KPI in use shows its locks", async () => {
