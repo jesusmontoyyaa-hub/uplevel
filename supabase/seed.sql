@@ -8,7 +8,8 @@
 -- Fixed IDs make the security tests readable:
 --   1000...  organizations     2000...  stores        3000...  memberships
 --   4000...  employees         5000...  metrics       6000...  goals
---   7000...  uploads           8000...  sessions      a000...  logins
+--   7000...  uploads           8000...  sessions      9000...  markets
+--   a000...  logins
 --
 -- NORTHWIND WIRELESS (org 1)
 --   Olivia Owner   owner
@@ -41,9 +42,17 @@ values
   -- A signed-up user who belongs to no organization yet (used by invite tests).
   ('00000000-0000-0000-0000-000000000000', 'a0000000-0000-0000-0000-000000000010', 'authenticated', 'authenticated', 'nora.newuser@example.com',  now(), '{"full_name":"Nora Newuser"}',   '{}');
 
-insert into public.organizations (id, name, slug, created_by) values
-  ('10000000-0000-0000-0000-000000000001', 'Northwind Wireless', 'northwind-wireless', 'a0000000-0000-0000-0000-000000000001'),
-  ('10000000-0000-0000-0000-000000000002', 'Bluepeak Mobile',    'bluepeak-mobile',    'a0000000-0000-0000-0000-000000000007');
+insert into public.organizations (id, name, slug, created_by, legal_name, business_type, timezone, currency_code) values
+  ('10000000-0000-0000-0000-000000000001', 'Northwind Wireless', 'northwind-wireless', 'a0000000-0000-0000-0000-000000000001',
+   'Northwind Wireless Retail LLC (fictional)', 'authorized_dealer', 'America/Chicago', 'USD'),
+  ('10000000-0000-0000-0000-000000000002', 'Bluepeak Mobile',    'bluepeak-mobile',    'a0000000-0000-0000-0000-000000000007',
+   null, 'independent_retailer', 'America/Los_Angeles', 'USD');
+
+-- Markets group stores. Northwind has one per store so manager scoping is testable.
+insert into public.markets (id, organization_id, name, code) values
+  ('90000000-0000-0000-0000-000000000001', '10000000-0000-0000-0000-000000000001', 'Central Market', 'NW-C'),
+  ('90000000-0000-0000-0000-000000000002', '10000000-0000-0000-0000-000000000001', 'River Market',   'NW-R'),
+  ('90000000-0000-0000-0000-000000000011', '10000000-0000-0000-0000-000000000002', 'Coastal Market', null);
 
 insert into public.organization_members (id, organization_id, user_id, role) values
   ('30000000-0000-0000-0000-000000000001', '10000000-0000-0000-0000-000000000001', 'a0000000-0000-0000-0000-000000000001', 'owner'),
@@ -57,11 +66,11 @@ insert into public.organization_members (id, organization_id, user_id, role) val
   ('30000000-0000-0000-0000-000000000008', '10000000-0000-0000-0000-000000000002', 'a0000000-0000-0000-0000-000000000008', 'employee'),
   ('30000000-0000-0000-0000-000000000019', '10000000-0000-0000-0000-000000000002', 'a0000000-0000-0000-0000-000000000009', 'manager');
 
-insert into public.stores (id, organization_id, name, store_code, location) values
-  ('20000000-0000-0000-0000-000000000001', '10000000-0000-0000-0000-000000000001', 'Downtown',  'NW-001', 'Fictional City'),
-  ('20000000-0000-0000-0000-000000000002', '10000000-0000-0000-0000-000000000001', 'Riverside', 'NW-002', 'Fictional City'),
-  ('20000000-0000-0000-0000-000000000003', '10000000-0000-0000-0000-000000000002', 'Harbor',    'BP-101', 'Imaginary Bay'),
-  ('20000000-0000-0000-0000-000000000004', '10000000-0000-0000-0000-000000000002', 'Hilltop',   'BP-102', 'Imaginary Bay');
+insert into public.stores (id, organization_id, name, store_code, location, market_id) values
+  ('20000000-0000-0000-0000-000000000001', '10000000-0000-0000-0000-000000000001', 'Downtown',  'NW-001', 'Fictional City', '90000000-0000-0000-0000-000000000001'),
+  ('20000000-0000-0000-0000-000000000002', '10000000-0000-0000-0000-000000000001', 'Riverside', 'NW-002', 'Fictional City', '90000000-0000-0000-0000-000000000002'),
+  ('20000000-0000-0000-0000-000000000003', '10000000-0000-0000-0000-000000000002', 'Harbor',    'BP-101', 'Imaginary Bay',  '90000000-0000-0000-0000-000000000011'),
+  ('20000000-0000-0000-0000-000000000004', '10000000-0000-0000-0000-000000000002', 'Hilltop',   'BP-102', 'Imaginary Bay',  null);
 
 insert into public.store_assignments (organization_id, member_id, store_id) values
   ('10000000-0000-0000-0000-000000000001', '30000000-0000-0000-0000-000000000003', '20000000-0000-0000-0000-000000000001'),
@@ -76,12 +85,12 @@ insert into public.employees (id, organization_id, store_id, user_id, full_name,
   ('40000000-0000-0000-0000-000000000011', '10000000-0000-0000-0000-000000000002', '20000000-0000-0000-0000-000000000003', 'a0000000-0000-0000-0000-000000000008', 'Bella Employee', 'B2001', 'bella.employee@example.com'),
   ('40000000-0000-0000-0000-000000000012', '10000000-0000-0000-0000-000000000002', '20000000-0000-0000-0000-000000000004', null,                                   'Sam Seasonal',   'B2002', null);
 
-insert into public.metric_definitions (id, organization_id, key, name, value_type, direction, header_aliases, display_order) values
-  ('50000000-0000-0000-0000-000000000001', '10000000-0000-0000-0000-000000000001', 'accessory_attach_rate', 'Accessory attach rate', 'percent', 'higher_is_better', '{"Accy Attach %","Accessory %"}', 1),
-  ('50000000-0000-0000-0000-000000000002', '10000000-0000-0000-0000-000000000001', 'new_lines',             'New lines',             'count',   'higher_is_better', '{"New Lines","NL"}', 2),
-  ('50000000-0000-0000-0000-000000000003', '10000000-0000-0000-0000-000000000001', 'protection_attach',     'Device protection attach', 'percent', 'higher_is_better', '{"Protection %","Insurance Attach"}', 3),
-  ('50000000-0000-0000-0000-000000000004', '10000000-0000-0000-0000-000000000001', 'returns',               'Returns',               'count',   'lower_is_better',  '{"Returns","RMA"}', 4),
-  ('50000000-0000-0000-0000-000000000011', '10000000-0000-0000-0000-000000000002', 'upgrades',              'Upgrades',              'count',   'higher_is_better', '{"Upgrades","UPG"}', 1);
+insert into public.metric_definitions (id, organization_id, key, name, value_type, direction, header_aliases, display_order, category, priority_weight) values
+  ('50000000-0000-0000-0000-000000000001', '10000000-0000-0000-0000-000000000001', 'accessory_attach_rate', 'Accessory attach rate', 'percent', 'higher_is_better', '{"Accy Attach %","Accessory %"}', 1, 'Attach', 1),
+  ('50000000-0000-0000-0000-000000000002', '10000000-0000-0000-0000-000000000001', 'new_lines',             'New lines',             'count',   'higher_is_better', '{"New Lines","NL"}', 2, 'Sales', 1.5),
+  ('50000000-0000-0000-0000-000000000003', '10000000-0000-0000-0000-000000000001', 'protection_attach',     'Device protection attach', 'percent', 'higher_is_better', '{"Protection %","Insurance Attach"}', 3, 'Attach', 1),
+  ('50000000-0000-0000-0000-000000000004', '10000000-0000-0000-0000-000000000001', 'returns',               'Returns',               'count',   'lower_is_better',  '{"Returns","RMA"}', 4, 'Operations', 1),
+  ('50000000-0000-0000-0000-000000000011', '10000000-0000-0000-0000-000000000002', 'upgrades',              'Upgrades',              'count',   'higher_is_better', '{"Upgrades","UPG"}', 1, null, 1);
 
 insert into public.goals (id, organization_id, metric_id, scope, store_id, employee_id, target_value, effective_from) values
   ('60000000-0000-0000-0000-000000000001', '10000000-0000-0000-0000-000000000001', '50000000-0000-0000-0000-000000000001', 'organization', null, null, 35, '2026-01-01'),
