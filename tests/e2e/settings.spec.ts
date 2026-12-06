@@ -102,7 +102,9 @@ test.describe("owner on desktop", () => {
     await page.reload();
     await page.getByLabel("Market for Main Street").selectOption({ label: "Coastal Market" });
     await page.getByRole("listitem").filter({ hasText: "Main Street" }).getByRole("button", { name: "Move" }).click();
-    await expect(page.getByText("Saved.")).toBeVisible();
+    // The store's row moves into the market's card (its form re-mounts there,
+    // so the outcome itself is the confirmation).
+    await expect(page.getByTestId("market").getByText("Main Street")).toBeVisible();
     await page.reload();
     await expect(page.getByTestId("market").getByText("Main Street")).toBeVisible();
   });
