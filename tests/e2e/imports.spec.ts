@@ -57,7 +57,7 @@ async function login(browser: Browser, email: string, use: Parameters<Browser["n
 async function upload(page: Page, name: string, contents: string | Buffer, mimeType = "text/csv") {
   await page.goto(`/${slug}/manage/uploads`);
   await page.getByRole("link", { name: "Upload a spreadsheet" }).click();
-  await page.getByLabel("Spreadsheet").setInputFiles({ name, mimeType, buffer: Buffer.isBuffer(contents) ? contents : Buffer.from(contents) });
+  await page.getByLabel("Spreadsheet", { exact: true }).setInputFiles({ name, mimeType, buffer: Buffer.isBuffer(contents) ? contents : Buffer.from(contents) });
   await page.getByRole("button", { name: "Upload and read" }).click();
 }
 
@@ -234,7 +234,7 @@ test.describe("store manager on a phone", () => {
     await expect(page.getByTestId("import-summary")).toBeVisible();
     await noSideScroll(page);
     await page.goto(`/${slug}/manage/uploads/new`);
-    await expect(page.getByLabel("Spreadsheet")).toBeVisible();
+    await expect(page.getByLabel("Spreadsheet", { exact: true })).toBeVisible();
     await noSideScroll(page);
   });
 });
