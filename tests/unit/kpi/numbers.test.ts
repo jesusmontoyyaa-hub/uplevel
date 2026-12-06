@@ -150,6 +150,15 @@ describe("normalizePercentInput: converting raw percentages to the 0-100 scale",
     expect(normalizePercentInput(0.29, { fractionScale: true })).toEqual({ ok: true, value: 29, ambiguous: false });
     expect(normalizePercentInput("0.355", { fractionScale: true })).toEqual({ ok: true, value: 35.5, ambiguous: false });
     expect(normalizePercentInput("45%", { fractionScale: true })).toEqual({ ok: true, value: 45, ambiguous: false });
+    expect(normalizePercentInput(1, { fractionScale: true })).toEqual({ ok: true, value: 100, ambiguous: false });
+    expect(normalizePercentInput(-1, { fractionScale: true })).toEqual({ ok: true, value: -100, ambiguous: false });
+  });
+
+  it("flags values outside -1..1 in a fraction column instead of silently multiplying them", () => {
+    // 45 in a column declared as fractions is probably already 45%; never 4500%.
+    expect(normalizePercentInput(45, { fractionScale: true })).toEqual({ ok: true, value: 4500, ambiguous: true, alternative: 45 });
+    expect(normalizePercentInput("1.2", { fractionScale: true })).toEqual({ ok: true, value: 120, ambiguous: true, alternative: 1.2 });
+    expect(normalizePercentInput(-3, { fractionScale: true })).toEqual({ ok: true, value: -300, ambiguous: true, alternative: -3 });
   });
 
   it("passes negative values through for the engine's negative-value rules", () => {

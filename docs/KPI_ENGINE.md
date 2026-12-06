@@ -93,7 +93,7 @@ duplicate KPI keys, raises `KpiConfigurationError`. The engine never guesses.
 - **Achievement** is shown to exactly 2 decimals (`88.57%`), and **is never
   rounded up into a classification it doesn't reach.** 99.996% (On Track)
   shows as `99.99%`, not `100.00%`.
-- **Display cap:** above 1000%, or unbounded, shows as `1000%+` with
+- **Display cap:** above 1000%, or unbounded, shows as `1,000%+` with
   `exceedsDisplayCap: true`. The true value is unchanged.
 - **Values** are shown in the KPI's unit: `31.5%`, `1,234`, `12.50` (currency
   has no symbol until a business currency is configured).
@@ -150,8 +150,10 @@ Each priority includes:
 - **Why:** `reasons`:
   - `needs_attention`
   - `on_track_gap`
-  - `highest_priority`
-  - `weighted`
+  - `highest_priority` (ranked first)
+  - `largest_shortfall` (ranked first and furthest below target of all below-target KPIs)
+  - `weights_applied` (ranked first, and priority weights took part in the ranking)
+  - `weighted` (this KPI's priority weight is not 1)
   - `requested_at_or_above_target`
 - **What improvement looks like:** `onTrackValue` and `atTargetValue`.
   - Higher is better: target × threshold ÷ 100, rounded **up**.
@@ -161,9 +163,17 @@ Each priority includes:
 
   > Accessory attach rate is 31% against a target of 35% (88.57% of target).
   > That is 4 percentage points below the target. It is a priority because it
-  > is below the 90% On Track threshold, and it has the largest gap to target
-  > among this employee's KPIs. Reaching 31.5% would move it to On Track, and
-  > 35% would reach At/Above Target.
+  > is below the On Track threshold (90% of target), and it is the furthest
+  > below target among this employee's KPIs (measured as a percentage of each
+  > target). Reaching 31.5% would move it to On Track, and 35% would reach
+  > At/Above Target.
+
+  The first priority only says "furthest below target" when that is true
+  (reason `largest_shortfall`). When per-KPI thresholds or priority weights
+  put a smaller gap first, it explains the ranking instead: Needs Attention
+  before On Track, then by how far below target, adjusted by priority weights
+  (reason `weights_applied`). Lower-is-better KPIs show "(achievement 60.00%)"
+  instead of "(60.00% of target)", which would read backwards.
 
 ## Limitations
 

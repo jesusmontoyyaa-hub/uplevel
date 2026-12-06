@@ -98,8 +98,10 @@ export type NormalizedPercent =
  *   fractions): 0.45 -> 45
  *
  * Values from 0 to 1 without a % sign are ambiguous (is 0.5 half a percent or
- * 50%?), except 0. Ambiguous values must be confirmed by a person; they are
- * never silently converted. Negative values are returned as they are: the
+ * 50%?), except 0. With { fractionScale: true }, a value outside -1..1 (for
+ * example 45) is ambiguous too: it is probably already a percentage, so both
+ * readings are returned (4500 as declared, 45 as written). Ambiguous values
+ * must be confirmed by a person; they are never silently converted. Negative values are returned as they are: the
  * engine's negative-value rules decide what is allowed.
  */
 export function normalizePercentInput(raw: unknown, options: { fractionScale?: boolean } = {}): NormalizedPercent {
@@ -119,7 +121,11 @@ export function normalizePercentInput(raw: unknown, options: { fractionScale?: b
   const value = parsed.value;
 
   if (hadPercentSign) return { ok: true, value, ambiguous: false };
-  if (options.fractionScale) return { ok: true, value: roundHalfAwayFromZero(value * 100, 10), ambiguous: false };
+  if (options.fractionScale) {
+    const scaled = roundHalfAwayFromZero(value * 100, 10);
+    if (Math.abs(value) > 1) return { ok: true, value: scaled, ambiguous: true, alternative: value };
+    return { ok: true, value: scaled, ambiguous: false };
+  }
   if (value !== 0 && Math.abs(value) <= 1) {
     return { ok: true, value, ambiguous: true, alternative: roundHalfAwayFromZero(value * 100, 10) };
   }

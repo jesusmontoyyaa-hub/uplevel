@@ -14,7 +14,7 @@ describe("priority explanations", () => {
     expect(p.explanation).toBe(
       "Accessory attach rate is 31% against a target of 35% (88.57% of target). " +
         "That is 4 percentage points below the target. " +
-        "It is a priority because it is below the 90% On Track threshold, and it has the largest gap to target among this employee's KPIs. " +
+        "It is a priority because it is below the On Track threshold (90% of target), and it is the furthest below target among this employee's KPIs (measured as a percentage of each target). " +
         "Reaching 31.5% would move it to On Track, and 35% would reach At/Above Target.",
     );
   });
@@ -29,9 +29,9 @@ describe("priority explanations", () => {
   it("describe lower-is-better KPIs correctly", () => {
     const p = rankCoachingPriorities([evaluateKpi(returns, { actual: 5, target: 3 })]).priorities[0];
     expect(p.explanation).toBe(
-      "Returns is 5 against a target of 3 or lower (60.00% of target). " +
+      "Returns is 5 against a target of 3 or lower (achievement 60.00%). " +
         "That is 2 above the target. " +
-        "It is a priority because it is below the 90% On Track threshold, and it has the largest gap to target among this employee's KPIs. " +
+        "It is a priority because it is below the On Track threshold (90% of target), and it is the furthest below target among this employee's KPIs (measured as a percentage of each target). " +
         "Reducing it to 3 would reach At/Above Target.",
     );
   });
@@ -42,14 +42,46 @@ describe("priority explanations", () => {
       { minimumGapPct: 0 },
     );
     expect(r.priorities[1].explanation).toContain("because it is below target, within the On Track range.");
-    expect(r.priorities[1].explanation).not.toContain("largest");
+    expect(r.priorities[1].explanation).not.toContain("furthest");
     expect(r.priorities[1].explanation).toContain("Reaching 35% would reach At/Above Target.");
   });
 
-  it("mention weighting when it decided the top priority", () => {
+  it("do not claim 'furthest below target' when priority weights ranked a smaller gap first", () => {
+    // a_lines is 20 points short with weight 1 (score 20); b_upgrades is 30
+    // points short with weight 0.5 (score 15). a_lines ranks first, but it is
+    // NOT the furthest below target.
+    const lines: MetricConfig = { key: "a_lines", name: "New lines", valueType: "count", direction: "higher_is_better" };
+    const upgrades: MetricConfig = { key: "b_upgrades", name: "Upgrades", valueType: "count", direction: "higher_is_better", priorityWeight: 0.5 };
+    const r = rankCoachingPriorities([evaluateKpi(lines, { actual: 80, target: 100 }), evaluateKpi(upgrades, { actual: 70, target: 100 })]);
+    expect(r.priorities.map((p) => p.metric.key)).toEqual(["a_lines", "b_upgrades"]);
+    expect(r.priorities[0].reasons).not.toContain("largest_shortfall");
+    expect(r.priorities[0].reasons).toContain("weights_applied");
+    expect(r.priorities[0].explanation).not.toContain("furthest");
+    expect(r.priorities[0].explanation).toContain(
+      "It is ranked first because KPIs that need attention come before On Track KPIs, then by how far each is below target, adjusted by each KPI's priority weight.",
+    );
+  });
+
+  it("do not claim 'furthest below target' when per-KPI thresholds put a smaller gap in Needs Attention", () => {
+    // tight: 94% (6 short) is Needs Attention under 100/97. stretch: 111%
+    // (9 short of 120) is On Track under 120/110. Needs Attention ranks first.
+    const tight: MetricConfig = { key: "tight", name: "Tight KPI", valueType: "count", direction: "higher_is_better", thresholds: { atTargetPct: 100, onTrackPct: 97 } };
+    const stretch: MetricConfig = { key: "stretch", name: "Stretch KPI", valueType: "count", direction: "higher_is_better", thresholds: { atTargetPct: 120, onTrackPct: 110 } };
+    const r = rankCoachingPriorities([evaluateKpi(tight, { actual: 94, target: 100 }), evaluateKpi(stretch, { actual: 111, target: 100 })]);
+    expect(r.priorities.map((p) => p.metric.key)).toEqual(["tight", "stretch"]);
+    expect(r.priorities[0].reasons).not.toContain("largest_shortfall");
+    expect(r.priorities[0].reasons).not.toContain("weights_applied");
+    expect(r.priorities[0].explanation).toContain(
+      "below the On Track threshold (97% of target). It is ranked first because KPIs that need attention come before On Track KPIs, then by how far each is below target.",
+    );
+    expect(r.priorities[0].explanation).not.toContain("furthest");
+  });
+
+  it("claim 'furthest below target' when weights exist but the top KPI really is furthest below", () => {
     const weighted = { ...attach, priorityWeight: 3 };
     const p = rankCoachingPriorities([evaluateKpi(weighted, { actual: 31, target: 35 })]).priorities[0];
-    expect(p.explanation).toContain("the largest weighted gap");
+    expect(p.reasons).toEqual(expect.arrayContaining(["highest_priority", "largest_shortfall", "weights_applied", "weighted"]));
+    expect(p.explanation).toContain("it is the furthest below target among this employee's KPIs");
   });
 
   it("explain requested At/Above Target entries", () => {
@@ -79,7 +111,7 @@ describe("evaluation and insufficient-data explanations", () => {
 
   it("show the display cap for very high achievement", () => {
     expect(describeEvaluation(evaluateKpi(returns, { actual: 0, target: 3 }))).toBe(
-      "Returns is 0 against a target of 3 or lower (1000%+ of target).",
+      "Returns is 0 against a target of 3 or lower (achievement 1,000%+).",
     );
   });
 });

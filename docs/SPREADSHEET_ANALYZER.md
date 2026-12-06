@@ -64,7 +64,7 @@ Edge cases (to be covered by unit tests in Milestone 3):
 - Missing actual value: Insufficient Data.
 - Missing target: Insufficient Data.
 - Higher-is-better with Target <= 0: Insufficient Data (the ratio has no meaning).
-- Lower-is-better with Actual = 0 and Target > 0: unbounded achievement (better than target), shown as "1000%+".
+- Lower-is-better with Actual = 0 and Target > 0: unbounded achievement (better than target), shown as "1,000%+".
 - Lower-is-better with Actual = 0 and Target = 0: 100% (exactly met).
 - Negative actuals or targets: Insufficient Data unless the KPI explicitly allows negative values.
 - Classification uses the full-precision achievement; displays round to 2 decimals and never round up into a better classification.
