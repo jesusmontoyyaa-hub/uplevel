@@ -24,7 +24,11 @@ export default defineConfig({
   projects: [
     { name: "smoke", testMatch: /smoke\.spec\.ts/, use: { ...devices["Desktop Chrome"] } },
     ...(process.env.E2E_SUPABASE === "1"
-      ? [{ name: "auth", testMatch: /flows\.spec\.ts/, use: { ...devices["Desktop Chrome"] } }]
+      ? [
+          { name: "auth", testMatch: /flows\.spec\.ts/, use: { ...devices["Desktop Chrome"] } },
+          // Business settings, markets, KPIs and goals (includes a phone-sized screen).
+          { name: "settings", testMatch: /settings\.spec\.ts/, use: { ...devices["Desktop Chrome"] } },
+        ]
       : []),
   ],
   webServer: {

@@ -3,11 +3,12 @@
 AI-powered sales performance and coaching platform for wireless retail teams.
 *Turn performance gaps into progress.*
 
-> **Status: Milestones 1 and 2 merged; Milestone 3 (KPI Analysis Engine) in
-> review.** Sign-in, onboarding, invitations, the business switcher and basic
-> dashboards are live in `main`. The KPI engine calculates achievement,
-> classifications and coaching priorities (`docs/KPI_ENGINE.md`); it is not
-> yet connected to dashboards. Nothing is deployed, and all data is fictional.
+> **Status: Milestones 1-3 merged; Milestone 4 (Business Settings &
+> Configuration) in review.** Sign-in, onboarding, invitations, the business
+> switcher and basic dashboards are live in `main`, with the KPI engine
+> (`docs/KPI_ENGINE.md`). Milestone 4 adds business information, markets, KPI
+> settings and goals with preserved history. Nothing is deployed, and all data
+> is fictional.
 
 ## Documentation
 
@@ -78,6 +79,7 @@ deploys, and neither run touches a hosted Supabase project.
 ```
 src/app/                  Next.js routes (placeholder home page for now)
 src/lib/kpi/              KPI Analysis Engine (pure, deterministic; see docs/KPI_ENGINE.md)
+src/lib/settings/         business settings: maps database rows to the KPI engine, form rules, goal history helpers
 src/lib/env/              validated environment variables
 src/lib/supabase/         Supabase clients: server (as the user), admin (server-only), session cookie options
 supabase/migrations/      database schema, security helpers, RLS, secure functions, storage

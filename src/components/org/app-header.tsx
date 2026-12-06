@@ -22,6 +22,8 @@ export function AppHeader({
     { href: `/${slug}/manage/team`, label: "Team" },
     { href: `/${slug}/manage/employees`, label: "Employees" },
     { href: `/${slug}/manage/stores`, label: "Stores" },
+    { href: `/${slug}/manage/goals`, label: "Goals" },
+    { href: `/${slug}/manage/settings`, label: "Settings" },
   ];
   const employeeNav = [{ href: `/${slug}/me`, label: "My dashboard" }];
   const nav = isManagerPortalRole(current.role) ? [...managerNav, { href: `/${slug}/me`, label: "My dashboard" }] : employeeNav;
@@ -61,13 +63,32 @@ export function AppHeader({
           </div>
         </details>
 
-        <nav aria-label="Main" className="flex flex-1 flex-wrap gap-4 text-sm">
+        {/* Wide screens: links in a row. */}
+        <nav aria-label="Main" className="hidden flex-1 flex-wrap gap-4 text-sm md:flex">
           {nav.map((item) => (
             <Link key={item.href} href={item.href} className="text-muted hover:text-foreground">
               {item.label}
             </Link>
           ))}
         </nav>
+
+        {/* Phones and small tablets: a menu button. <details> needs no JavaScript. */}
+        <details className="relative ml-auto md:hidden" data-testid="mobile-menu">
+          <summary className="cursor-pointer list-none rounded-lg border border-border bg-surface-raised px-3 py-1.5 text-sm">
+            Menu <span aria-hidden className="text-muted">☰</span>
+          </summary>
+          <nav aria-label="Main" className="absolute right-0 z-10 mt-2 w-56 rounded-lg border border-border bg-surface-raised p-2 shadow-xl">
+            <ul>
+              {nav.map((item) => (
+                <li key={item.href}>
+                  <Link href={item.href} className="block rounded-md px-3 py-2 text-sm hover:bg-surface">
+                    {item.label}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </nav>
+        </details>
 
         <div className="flex items-center gap-3 text-sm">
           <Link href="/account" className="text-muted hover:text-foreground">

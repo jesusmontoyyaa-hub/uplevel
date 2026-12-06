@@ -21,3 +21,25 @@ These follow from the product requirements. Change them here first if you disagr
 - **Who creates stores:** owners and admins only.
 - **Joining a business:** owners sign up and create the business. Everyone else joins only through an emailed invitation, which must be accepted from the same, verified email address.
 - **Percent values** are stored on a 0–100 scale (`45.5` means 45.5%).
+
+## Milestone 4 decisions (business settings and configuration)
+
+Approved by the product owner on 2026-12-06.
+
+| # | Decision | Where it is enforced |
+|---|----------|----------------------|
+| 7 | **Business information:** display name (`organizations.name`), legal name, business type, time zone and currency. Owners and admins edit it; managers and employees can read it. | `organizations` columns and checks, time zone validation trigger; tests `012_business_settings` |
+| 8 | **Business types** are carrier-agnostic: carrier corporate store, authorized dealer, independent retailer, multi-carrier retailer, or other. No carrier-specific KPIs or labels are built in, and no starter KPIs are created. | `organizations.business_type` check; `src/lib/settings/business.ts` |
+| 9 | **Markets:** one optional organizational level that groups stores. A store belongs to at most one market of the same business. Owners and admins manage markets; managers see markets containing a store they manage; employees don't see markets. | `markets` table, `stores.market_id` (composite foreign key), `app.can_view_market()`, RLS; tests `012_business_settings` |
+| 10 | **KPI protection:** once goals or results use a KPI, its value type and direction are locked. KPIs are disabled, not deleted; a KPI referenced by goals or results cannot be deleted. | `app.protect_metric_semantics()` (error `UPK01`), goals and results foreign keys without cascade; tests `012_business_settings` |
+| 11 | **Goal history:** once a goal has started, its target and start date never change. A new target creates a new effective-dated version from today or later, and the earlier version ends the day before, so historical targets are preserved. Every change is audited. | `app.protect_goal_history()` (`UPG01`, `UPG02`), `change_goal_target()` (`UPG03`), audit triggers; tests `012_business_settings` |
+
+Details:
+
+- **"Today"** for goals is the business's own date in its configured time zone.
+- **A goal that starts today** counts as not started yet and can still be edited or deleted; no full day has used its target.
+- **A started goal can be ended**, yesterday at the earliest. A goal that has already ended is read-only.
+- **Deleting a store, employee or whole business** still removes its goals (history is removed with what it describes).
+- **Targets** must be finite numbers, and negative only when the KPI allows negative values.
+- **Priority weight** (above 0, at most 10, default 1) multiplies a KPI's shortfall when the KPI engine ranks coaching priorities.
+- **Audit log:** business information, markets, stores, KPIs and goals record who changed what, with before and after values. Only owners and admins can read it.

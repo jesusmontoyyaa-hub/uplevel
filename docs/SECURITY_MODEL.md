@@ -29,8 +29,9 @@ crosses that line:
 | Data | Owner / Admin | Manager (assigned stores only) | Employee |
 |---|---|---|---|
 | Organization settings and thresholds | read, edit | read | read |
-| KPI definitions | read, edit | read | read |
-| Goals | all | org-wide (read); own stores (edit) | org-wide, home store, personal (read) |
+| Markets | all (read, edit) | markets containing an assigned store (read) | none |
+| KPI definitions | read, edit (type and direction locked once in use) | read | read |
+| Goals | all (started goals: history kept) | org-wide (read); own stores and their employees (edit) | org-wide, home store, personal (read) |
 | Stores | all | assigned | home store |
 | Employee roster | all | employees whose home store they manage | self |
 | Members and profiles | all | self and their employees | self |
@@ -94,6 +95,24 @@ The sign-in cookie can't be read by page scripts (`httpOnly`), isn't sent with
 cross-site form posts (`SameSite=Lax`), and is HTTPS-only on HTTPS sites.
 Resetting a password signs out every other device. See
 [adr/0008](adr/0008-authentication-flows.md).
+
+## Business settings, KPIs and goal history (Milestone 4)
+
+- **Markets** are visible to managers only when a store they manage is in the
+  market, and a store can only join a market of its own business (composite
+  foreign key, so a crafted request cannot link businesses).
+- **KPI meaning cannot change under existing data.** Once goals or results use
+  a KPI, a database trigger refuses changes to its value type or direction
+  (`UPK01`), and foreign keys refuse its deletion; it can still be disabled.
+- **Goal history is enforced by the database,** not the screens: a started
+  goal's target and start date cannot be edited (`UPG01`/`UPG02`) and it
+  cannot be deleted, except together with its store, employee or business.
+  `change_goal_target()` runs with the caller's own rights (security invoker),
+  so Row Level Security decides who may change which goal, exactly as for a
+  direct edit.
+- **Audit triggers** record configuration changes with the acting user and
+  before/after values. They store settings only, never coaching content or
+  credentials, and only owners and admins can read the log.
 
 ## Secrets
 
