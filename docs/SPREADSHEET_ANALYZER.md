@@ -44,6 +44,10 @@ The application must:
 
 ## Performance Analysis
 
+The exact rules are implemented by the KPI Analysis Engine (`src/lib/kpi`)
+and documented in [KPI_ENGINE.md](KPI_ENGINE.md), which takes precedence over
+the summary below if they ever differ.
+
 For higher-is-better metrics:
 
 Gap = Target - Actual
@@ -60,10 +64,14 @@ Edge cases (to be covered by unit tests in Milestone 3):
 - Missing actual value: Insufficient Data.
 - Missing target: Insufficient Data.
 - Higher-is-better with Target <= 0: Insufficient Data (the ratio has no meaning).
-- Lower-is-better with Actual = 0: 100% or more achieved (at or better than target).
+- Lower-is-better with Actual = 0 and Target > 0: unbounded achievement (better than target), shown as "1000%+".
+- Lower-is-better with Actual = 0 and Target = 0: 100% (exactly met).
+- Negative actuals or targets: Insufficient Data unless the KPI explicitly allows negative values.
+- Classification uses the full-precision achievement; displays round to 2 decimals and never round up into a better classification.
 - Lower-is-better with Target = 0 and Actual > 0: 0% achieved.
-- Percent metrics are stored on a 0–100 scale. "45%", "0.45" and "45" are
-  normalized before saving, and ambiguous cases are flagged in the preview.
+- Percent metrics are stored on a 0–100 scale. "45%" and "45" mean 45; values
+  from 0 to 1 without a % sign (for example "0.45") are ambiguous and must be
+  confirmed in the preview.
 
 The system must support:
 - Higher-is-better metrics
@@ -75,7 +83,7 @@ The system must support:
 ## Employee Classification
 
 Possible classifications:
-- Above Target
+- At/Above Target
 - On Track
 - Needs Attention
 - Insufficient Data
