@@ -1,0 +1,14 @@
+# Architecture Decision Records
+
+Short notes explaining *why* significant technical choices were made, so future
+contributors don't have to guess. Add a new numbered file for each new decision;
+don't rewrite old ones, supersede them.
+
+| # | Decision |
+|---|----------|
+| [0001](0001-employees-separate-from-logins.md) | Employees are a roster, separate from logins |
+| [0002](0002-organization-in-url.md) | The active organization lives in the URL |
+| [0003](0003-private-transcripts-with-consent.md) | Private transcripts with per-session consent |
+| [0004](0004-database-enforced-security.md) | Security enforced in the database, tested with pgTAP |
+| [0005](0005-upload-storage-and-retention.md) | Upload storage paths and file retention |
+| [0006](0006-tooling.md) | pnpm, Next.js 16, local-only development |

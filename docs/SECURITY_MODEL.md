@@ -1,0 +1,98 @@
+# UPLEVEL Security Model
+
+How UPLEVEL keeps each business's data separate and each employee's coaching
+private, explained without assuming database expertise.
+
+## The big picture
+
+UPLEVEL is **multi-tenant**: many businesses share one database. Every
+business-owned row carries an `organization_id`. Four layers make sure nobody
+crosses that line:
+
+1. **Database structure.** Links between tables include the organization
+   (`(organization_id, store_id)` instead of just `store_id`), so the database
+   rejects a row that points at another business's data, even when the row
+   comes from trusted server code.
+2. **Privileges.** These decide which actions and columns are possible at all.
+   Signed-out visitors get nothing. Signed-in users cannot touch sensitive
+   columns such as `employees.user_id` or `performance_uploads.file_expires_at`,
+   and cannot write AI coaching results.
+3. **Row Level Security (RLS).** These are per-row rules such as "a manager sees
+   an employee only if they manage that employee's store". They are enforced
+   by PostgreSQL itself, so a bug in the app cannot bypass them.
+4. **Server-side checks in Next.js.** Milestone 2 onward adds permission checks
+   before every action, plus input validation. The browser is never trusted to
+   say which organization or employee it is acting for.
+
+## Who can see what
+
+| Data | Owner / Admin | Manager (assigned stores only) | Employee |
+|---|---|---|---|
+| Organization settings and thresholds | read, edit | read | read |
+| KPI definitions | read, edit | read | read |
+| Goals | all | org-wide (read); own stores (edit) | org-wide, home store, personal (read) |
+| Stores | all | assigned | home store |
+| Employee roster | all | employees whose home store they manage | self |
+| Members and profiles | all | self and their employees | self |
+| Spreadsheet uploads and staged rows | all | their own uploads, or uploads for their stores | none |
+| Uploaded files (storage) | all | same as uploads | none |
+| Performance records | all | assigned stores | self |
+| Coaching session summaries | all | their employees | self |
+| **Coaching transcripts** | **only if the employee shared that session with them** | **only if shared with them** | self |
+| Invitations | all | ones they sent | none |
+| Audit log | read | none | none |
+
+People who belong to several businesses get these rights separately in each
+one. Being a manager in Business A gives no rights in Business B.
+
+## Coaching transcript privacy
+
+- `coaching_sessions` holds what managers may see: status, topic, skills
+  practiced, strengths, growth areas, next steps, skill assessment, progress
+  summary.
+- `coaching_messages` holds the conversation. Only the employee can read it.
+- The employee can call `share_coaching_transcript(session, person)` to share
+  **one** session with **one** person who currently manages them, and
+  `revoke_coaching_transcript_share` to take it back. If that person stops
+  managing the employee, the share stops working automatically.
+- Employees can only write their own side of the conversation. The AI coach's
+  replies and the session results are written by the server.
+- The audit log records that a share happened, never what was said.
+
+## Spreadsheet file handling
+
+- Files go into a **private** storage bucket (`performance-uploads`), 10 MB
+  maximum, spreadsheet types only.
+- The **database** generates the storage path (`<org>/<upload>/source`). The
+  original file name is only displayed, never used in a path.
+- A file can be stored only once, by someone allowed to access that upload,
+  and never overwritten.
+- `file_expires_at` is set by the database to at most 30 days after upload.
+  A scheduled server job (Milestone 5) deletes expired files through the
+  Supabase Storage API and then calls `mark_upload_file_deleted()`, which also
+  erases the raw cell values staged in `upload_rows`. Validated
+  `performance_records` are kept.
+- The server parser (Milestone 5) must re-check the real file type, never run
+  formulas, and enforce row and column limits.
+
+## Secrets
+
+- `NEXT_PUBLIC_*` variables reach the browser. Only the Supabase URL and the
+  publishable key may use that prefix. The app refuses to start if a variable
+  that looks like a secret is marked public.
+- `SUPABASE_SECRET_KEY` (bypasses RLS) and `OPENAI_API_KEY` are server-only.
+  They live in `src/lib/env/server.ts` and `src/lib/supabase/admin.ts`, which
+  import `server-only`, so importing them into browser code breaks the build.
+- `.env*` files are git-ignored. Only `.env.example` (no values) is committed.
+
+## Checklist: adding a new table
+
+1. Include `organization_id` and reference parents with composite keys
+   `(organization_id, parent_id)`.
+2. `alter table ... enable row level security;` (test `001` fails otherwise).
+3. `revoke all ... from anon, authenticated;` then grant only the needed
+   actions and columns (test `001` fails if anonymous access remains).
+4. Write policies using the `app.*` helper functions.
+5. Add pgTAP tests showing who can and cannot read and write it, including a
+   user from another business.
+6. Run `pnpm db:test`.
