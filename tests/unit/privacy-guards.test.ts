@@ -50,6 +50,16 @@ describe("privacy guards", () => {
     expect(files.filter((f) => f.text.includes("createBrowserClient")).map((f) => f.path)).toEqual([]);
   });
 
+  it("the KPI engine is pure: it imports only its own modules", () => {
+    const engine = files.filter((f) => f.path.includes(`${join("src", "lib", "kpi")}`));
+    expect(engine.length).toBeGreaterThanOrEqual(10);
+    for (const f of engine) {
+      const imports = [...f.text.matchAll(/^\s*(?:import|export)[^;]*?from\s+["']([^"']+)["']/gm)].map((m) => m[1]);
+      for (const specifier of imports) expect(specifier, `${f.path} imports ${specifier}`).toMatch(/^\.\//);
+      expect(f.text, f.path).not.toMatch(/\b(process\.env|Date\.now|new Date\(\)|Math\.random|fetch\()/);
+    }
+  });
+
   it("the admin client is only used where documented", () => {
     const allowed = ["src/lib/supabase/admin.ts", "src/lib/security/rate-limit.ts", "src/app/invite/[token]/page.tsx"];
     const offenders = files
