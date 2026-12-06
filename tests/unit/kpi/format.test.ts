@@ -35,13 +35,19 @@ describe("achievement display", () => {
 
   it("caps the display at 1000% and says so, without changing the true value", () => {
     expect(DISPLAY_ACHIEVEMENT_CAP_PCT).toBe(1000);
-    expect(display(1000.01)).toEqual({ text: "1000%+", value: 1000, exceedsDisplayCap: true });
-    expect(display(2500)).toEqual({ text: "1000%+", value: 1000, exceedsDisplayCap: true });
-    expect(display(Number.POSITIVE_INFINITY, T, true)).toEqual({ text: "1000%+", value: 1000, exceedsDisplayCap: true });
+    expect(display(1000.01)).toEqual({ text: "1,000%+", value: 1000, exceedsDisplayCap: true });
+    expect(display(2500)).toEqual({ text: "1,000%+", value: 1000, exceedsDisplayCap: true });
+    expect(display(Number.POSITIVE_INFINITY, T, true)).toEqual({ text: "1,000%+", value: 1000, exceedsDisplayCap: true });
     const metric: MetricConfig = { key: "new_lines", name: "New lines", valueType: "count", direction: "higher_is_better" };
     const evaluation = evaluateKpi(metric, { actual: 50, target: 2 });
     expect(evaluation.achievementPct).toBe(2500);
-    expect(formatAchievement(evaluation).text).toBe("1000%+");
+    expect(formatAchievement(evaluation).text).toBe("1,000%+");
+  });
+
+  it("formats values just under the cap with the same thousands separator as the cap", () => {
+    expect(display(999.996).text).toBe("1,000.00%");
+    expect(display(1000).text).toBe("1,000.00%");
+    expect(display(1000.000001).text).toBe("1,000%+");
   });
 
   it("shows a dash for insufficient data", () => {

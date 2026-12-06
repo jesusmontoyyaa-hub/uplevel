@@ -41,7 +41,9 @@ export function describeEvaluation(evaluation: KpiEvaluation): string {
   const target = formatKpiValue(evaluation.target, metric.valueType);
   const orLower = metric.direction === "lower_is_better" ? " or lower" : "";
   const achievement = formatAchievement(evaluation);
-  return `${metric.name} is ${actual} against a target of ${target}${orLower} (${achievement.text} of target).`;
+  // For lower-is-better KPIs "x% of target" reads backwards, so name it achievement.
+  const share = metric.direction === "lower_is_better" ? `achievement ${achievement.text}` : `${achievement.text} of target`;
+  return `${metric.name} is ${actual} against a target of ${target}${orLower} (${share}).`;
 }
 
 export function describePriority(
@@ -65,15 +67,20 @@ export function describePriority(
   if (priority.reasons.includes("requested_at_or_above_target")) {
     why = "It is listed because KPIs at or above target were requested.";
   } else if (priority.reasons.includes("needs_attention")) {
-    why = `It is ${label} because it is below the ${onTrack} On Track threshold`;
+    // "90% of target", so it cannot be misread as a 90% value of the KPI itself.
+    why = `It is ${label} because it is below the On Track threshold (${onTrack} of target)`;
   } else {
     why = `It is ${label} because it is below target, within the On Track range`;
   }
   if (!priority.reasons.includes("requested_at_or_above_target")) {
-    if (priority.reasons.includes("highest_priority")) {
-      why += priority.reasons.includes("weighted")
-        ? `, and it has the largest weighted gap to target among ${whose}.`
-        : `, and it has the largest gap to target among ${whose}.`;
+    if (priority.reasons.includes("highest_priority") && priority.reasons.includes("largest_shortfall")) {
+      why += `, and it is the furthest below target among ${whose} (measured as a percentage of each target).`;
+    } else if (priority.reasons.includes("highest_priority")) {
+      // Ranked first, but not the furthest below target: say how it was ranked
+      // instead of claiming the largest gap.
+      why +=
+        ". It is ranked first because KPIs that need attention come before On Track KPIs, then by how far each is below target" +
+        (priority.reasons.includes("weights_applied") ? ", adjusted by each KPI's priority weight." : ".");
     } else {
       why += ".";
     }

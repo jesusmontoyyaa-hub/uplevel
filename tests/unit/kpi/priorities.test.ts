@@ -139,6 +139,12 @@ describe("maximum of three priorities", () => {
     expect(() => rankCoachingPriorities(evaluations, { minimumGapPct: -1 })).toThrow(KpiConfigurationError);
     expect(() => rankCoachingPriorities(evaluations, { minimumGapPct: Number.NaN })).toThrow(KpiConfigurationError);
   });
+
+  it("refuses two evaluations of the same KPI instead of ranking both", () => {
+    const evaluations = [ev(kpi("same"), 40, 100), ev(kpi("same"), 60, 100)];
+    expect(() => rankCoachingPriorities(evaluations)).toThrow(KpiConfigurationError);
+    expect(() => rankCoachingPriorities(evaluations)).toThrow(/"same" appears more than once/);
+  });
 });
 
 describe("At/Above Target KPIs only when specifically requested", () => {

@@ -1,7 +1,7 @@
 import { isAtLeast, roundHalfAwayFromZero, floorTo } from "./numbers";
 import type { KpiEvaluation, MetricValueType } from "./types";
 
-/** Achievement above this is displayed as "1000%+". The true value is kept internally. */
+/** Achievement above this is displayed as "1,000%+". The true value is kept internally. */
 export const DISPLAY_ACHIEVEMENT_CAP_PCT = 1000;
 
 const NO_VALUE = "—";
@@ -41,7 +41,7 @@ export function formatKpiDifference(value: number, valueType: MetricValueType): 
 }
 
 export type DisplayAchievement = {
-  /** e.g. "88.57%", "1000%+", or "—" for insufficient data. */
+  /** e.g. "88.57%", "1,000%+", or "—" for insufficient data. */
   text: string;
   /** The displayed number (rounded to 2 decimals, at most the cap), or null. */
   value: number | null;
@@ -55,13 +55,13 @@ export type DisplayAchievement = {
  * Classification always uses the full-precision value. To keep the display
  * consistent with it, a value is never rounded UP to a threshold it does not
  * actually reach: 99.996% (On Track) displays as "99.99%", not "100.00%".
- * Values above 1000% (or unbounded) display as "1000%+".
+ * Values above 1000% (or unbounded) display as "1,000%+".
  */
 export function formatAchievement(evaluation: Pick<KpiEvaluation, "achievementPct" | "achievementUnbounded" | "thresholds">): DisplayAchievement {
   const raw = evaluation.achievementPct;
   if (raw === null || Number.isNaN(raw)) return { text: NO_VALUE, value: null, exceedsDisplayCap: false };
   if (evaluation.achievementUnbounded || raw > DISPLAY_ACHIEVEMENT_CAP_PCT) {
-    return { text: `${DISPLAY_ACHIEVEMENT_CAP_PCT}%+`, value: DISPLAY_ACHIEVEMENT_CAP_PCT, exceedsDisplayCap: true };
+    return { text: `${formatNumber(DISPLAY_ACHIEVEMENT_CAP_PCT, 0, 0)}%+`, value: DISPLAY_ACHIEVEMENT_CAP_PCT, exceedsDisplayCap: true };
   }
   let value = roundHalfAwayFromZero(raw, 2);
   for (const threshold of [evaluation.thresholds.atTargetPct, evaluation.thresholds.onTrackPct]) {

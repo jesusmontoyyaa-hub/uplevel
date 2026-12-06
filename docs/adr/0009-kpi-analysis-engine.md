@@ -17,7 +17,7 @@ everywhere: on dashboards, in imports and in future AI coaching context.
   1. **Classify on full precision; display rounded to 2 decimals.** The
      display is never rounded up into a better classification. A 1e-9 point
      tolerance absorbs floating-point artifacts only.
-  2. **Don't cap the calculation.** Display caps at "1000%+" and says so.
+  2. **Don't cap the calculation.** Display caps at "1,000%+" and says so.
      Lower-is-better with actual 0 and a positive target is unbounded.
   3. **Reject negative actuals and targets** unless the KPI sets
      `allowNegative`. Never convert them.
@@ -34,8 +34,11 @@ everywhere: on dashboards, in imports and in future AI coaching context.
   every generated sentence for causal or judgemental wording.
 
 ## Consequences
-- The rules are documented in `docs/KPI_ENGINE.md` and covered by 255 unit
-  tests. Breaking any core rule (verified for four of them) fails the suite.
+- The rules are documented in `docs/KPI_ENGINE.md` and covered by unit tests
+  in `tests/unit/kpi/` (254 when the engine merged), plus a purity guard in
+  `tests/unit/privacy-guards.test.ts`. Deliberately breaking four of the core
+  rules was checked to fail the suite; the others are covered by tests but
+  were not mutation-checked.
 - Priority weights exist only as an engine option until KPI settings store them.
 - Combining results across stores or periods, and trends over time, need their
   own decisions later.
