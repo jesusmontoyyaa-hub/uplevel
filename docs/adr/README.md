@@ -12,3 +12,5 @@ don't rewrite old ones, supersede them.
 | [0004](0004-database-enforced-security.md) | Security enforced in the database, tested with pgTAP |
 | [0005](0005-upload-storage-and-retention.md) | Upload storage paths and file retention |
 | [0006](0006-tooling.md) | pnpm, Next.js 16, local-only development |
+| [0007](0007-no-cache-components.md) | Cache Components disabled; per-request rendering |
+| [0008](0008-authentication-flows.md) | Authentication flows, invitations and attempt limits |

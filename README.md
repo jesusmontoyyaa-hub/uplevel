@@ -3,9 +3,10 @@
 AI-powered sales performance and coaching platform for wireless retail teams.
 *Turn performance gaps into progress.*
 
-> **Status: Milestone 1 (Secure Foundation) complete.** The database schema,
-> security rules and automated security tests are in place. Sign-in and
-> dashboards arrive in Milestone 2. Nothing is deployed, and all data is fictional.
+> **Status: Milestone 2 (sign-in and onboarding) in review.** Registration,
+> login, password reset, business creation, invitations, the business switcher
+> and basic dashboards are built and tested. Nothing is deployed, and all data
+> is fictional.
 
 ## Documentation
 
@@ -37,10 +38,17 @@ pnpm dev                     # http://localhost:3000
 ### Local Supabase (needs Docker)
 
 ```bash
-pnpm exec supabase start     # starts local Postgres, Auth and Storage, applies migrations + seed
+pnpm exec supabase start     # starts local Postgres, Auth, Storage and the Mailpit inbox; applies migrations + seed
 pnpm exec supabase status    # shows the local URL and keys for .env.local
 pnpm exec supabase db reset  # rebuild the local database from migrations + seed
 ```
+
+Emails (sign-up confirmation, password reset, invitations) are captured by
+Mailpit at http://127.0.0.1:54324. Nothing is really sent.
+
+To try the app: open http://127.0.0.1:3000, choose **Register your business**,
+confirm the email in Mailpit, then create your business. Invite more fictional
+people from **Team** and open their invitation emails in Mailpit.
 
 Never point a local `.env.local` at a production project, and never commit it.
 
@@ -52,11 +60,15 @@ Never point a local `.env.local` at a production project, and never commit it.
 | `pnpm typecheck` | TypeScript type checking |
 | `pnpm test` | Unit tests (Vitest) |
 | `pnpm build` | Production build |
+| `pnpm test:e2e --project smoke` | Browser smoke tests (Playwright) for public pages, sign-in redirects and security headers. No database needed; run `pnpm build` first. |
+| `pnpm test:integration` | API security tests against a **running local Supabase** (Auth, database API, Storage). |
+| `E2E_SUPABASE=1 pnpm test:e2e` | Full browser flows (register, confirm, invite, reset password...) against a **running local Supabase**. Run `pnpm build` first. |
 | `pnpm db:test` | **Database security tests**: creates a throwaway PostgreSQL database, applies every migration and the fictional seed, then runs the pgTAP tests in `supabase/tests`. Needs PostgreSQL 15+ server binaries, pgTAP and `pg_prove` (Ubuntu: `apt-get install postgresql-16-pgtap`). No Docker needed. |
 
 CI (`.github/workflows/ci.yml`) runs all of these on every push. The database
 security tests run twice: on plain PostgreSQL with a test-only stand-in for
-Supabase, and on a **real local Supabase** started on the CI machine. CI never
+Supabase, and in the **Real Supabase** job, which starts a local Supabase on the
+CI machine and also runs the API and browser tests against it. CI never
 deploys, and neither run touches a hosted Supabase project.
 
 ## Repository layout
@@ -64,7 +76,7 @@ deploys, and neither run touches a hosted Supabase project.
 ```
 src/app/                  Next.js routes (placeholder home page for now)
 src/lib/env/              validated environment variables
-src/lib/supabase/         Supabase clients: browser, server (as the user), admin (server-only)
+src/lib/supabase/         Supabase clients: server (as the user), admin (server-only), session cookie options
 supabase/migrations/      database schema, security helpers, RLS, secure functions, storage
 supabase/seed.sql         fictional businesses for local development and tests
 supabase/tests/           pgTAP security tests
