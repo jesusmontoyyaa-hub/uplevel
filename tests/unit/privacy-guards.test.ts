@@ -91,7 +91,7 @@ describe("privacy guards", () => {
   });
 
   it("the admin client is only used where documented", () => {
-    const allowed = ["src/lib/supabase/admin.ts", "src/lib/security/rate-limit.ts", "src/app/invite/[token]/page.tsx"];
+    const allowed = ["src/lib/supabase/admin.ts", "src/lib/security/rate-limit.ts", "src/app/invite/[token]/page.tsx", "src/app/api/jobs/purge-upload-files/route.ts"];
     const offenders = files
       .filter((f) => f.text.includes("createSupabaseAdminClient"))
       .map((f) => f.path.replace(`${process.cwd()}/`, ""))

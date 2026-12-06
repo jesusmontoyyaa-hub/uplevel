@@ -3,7 +3,8 @@
  * (checked again on the server by each page and action).
  */
 const PUBLIC_EXACT = new Set(["/", "/login", "/register", "/forgot-password", "/check-email"]);
-const PUBLIC_PREFIXES = ["/auth/", "/invite/"];
+// /api/jobs/ is reached by a scheduler, not a browser; it checks its own secret.
+const PUBLIC_PREFIXES = ["/auth/", "/invite/", "/api/jobs/"];
 
 /**
  * Pages a signed-in user doesn't need (they are sent onward instead).

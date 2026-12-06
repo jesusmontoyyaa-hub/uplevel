@@ -20,6 +20,9 @@ export const serverEnvSchema = publicEnvSchema.extend({
       message: "SUPABASE_SECRET_KEY must be the secret key, not the publishable key",
     }),
   OPENAI_API_KEY: z.string().min(20).optional(),
+  /** Starts background jobs over the web (see src/server/jobs/authorize.ts). Leave unset to disable. */
+  // An empty value (as copied from .env.example) means "not configured".
+  JOBS_SECRET: z.preprocess((v) => (v === "" ? undefined : v), z.string().min(32, "JOBS_SECRET must be at least 32 characters").optional()),
 });
 
 export type PublicEnv = z.infer<typeof publicEnvSchema>;
