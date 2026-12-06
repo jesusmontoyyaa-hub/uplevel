@@ -99,7 +99,7 @@ test.beforeAll(async () => {
   if (acceptError) throw new Error(acceptError.message);
 
   const { data: kpis, error: kpiError } = await ownerClient.from("metric_definitions").insert([
-    { organization_id: orgId, key: "activations", name: "Activations", value_type: "count", direction: "higher_is_better" },
+    { organization_id: orgId, key: "activations", name: "Activations", value_type: "count", direction: "higher_is_better", header_aliases: [] },
     { organization_id: orgId, key: "accessory_attach", name: "Accessory attach", value_type: "percent", direction: "higher_is_better", header_aliases: ["Accessory Attach %"] },
   ]).select("id, key");
   if (kpiError || !kpis) throw new Error(kpiError?.message);

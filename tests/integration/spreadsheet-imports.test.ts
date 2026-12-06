@@ -181,14 +181,15 @@ describe("every row is checked again at import time", () => {
     expect(await records(adminClient(), upload.id)).toEqual([]);
   });
 
-  it("an employee from another business can't be imported", async () => {
-    const upload = await stageUpload(ownerA, null, [
+  it("an employee from another business can't even be saved in a checked row", async () => {
+    // upload_rows has a composite (organization, employee) foreign key, so the
+    // forged row is refused before any import can be attempted.
+    await expect(stageUpload(ownerA, null, [
       { employee: e2, store: storeS2, actual: 6 },
       { employee: eB, store: storeS1, actual: 7 },
-    ]);
-    const { error } = await ownerA.client.rpc("import_upload", { p_upload_id: upload.id, p_expected_added: 2, p_expected_replaced: 0 });
-    expect(error).not.toBeNull();
-    expect(await records(adminClient(), upload.id)).toEqual([]);
+    ])).rejects.toThrow(/foreign key/);
+    const { data } = await adminClient().from("performance_records").select("id").eq("employee_id", eB);
+    expect(data ?? []).toEqual([]);
   });
 
   it("the same result twice in one file is refused", async () => {
