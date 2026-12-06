@@ -137,9 +137,13 @@ test.describe("store manager on desktop", () => {
   });
 
   test("preview: problems are explained, and resolved by the manager", async () => {
-    // The store the manager doesn't manage is an error with a reason.
+    // Another store's row is an error with a reason. Row Level Security hides
+    // that store and its employees from this manager, so neither is revealed:
+    // the store "is not a store you can import for" and Cleo isn't offered.
     await expect(page.getByTestId("issue-rows")).toContainText("Row 5");
-    await expect(page.getByTestId("issue-rows")).toContainText("Harbor Point");
+    await expect(page.getByTestId("issue-rows")).toContainText('"Harbor Point" is not a store you can import for');
+    const cleo = page.getByTestId("unmatched-employee").filter({ hasText: "Cleo Harbor" });
+    await expect(cleo.getByRole("option", { name: "Cleo Harbor" })).toHaveCount(0);
 
     // Never created automatically: a similar name is only suggested.
     const bo = page.getByTestId("unmatched-employee").filter({ hasText: "Bo Smaple" });
@@ -150,7 +154,9 @@ test.describe("store manager on desktop", () => {
     const zed = page.getByTestId("unmatched-employee").filter({ hasText: "Zed Unknown" });
     await zed.getByRole("combobox").selectOption("skip");
     await zed.getByRole("button", { name: "Apply" }).click();
-    await expect(page.getByTestId("unmatched-employee")).toHaveCount(0);
+    await expect(page.getByTestId("unmatched-employee").filter({ hasText: "Zed Unknown" })).toHaveCount(0);
+    // Cleo's row stays an error; it is skipped explicitly at import time.
+    await expect(page.getByTestId("unmatched-employee")).toHaveCount(1);
 
     // 0.45 could mean 45% or 0.45%: the manager decides.
     const percent = page.getByTestId("percent-scale");
@@ -180,7 +186,7 @@ test.describe("store manager on desktop", () => {
     await form.getByRole("button", { name: "Import 4 results" }).click();
     await expect(page.getByTestId("import-summary")).toContainText("4 new");
     await expect(page.getByTestId("import-summary")).toContainText("0 replaced");
-    // Cleo's row (another store) and Zed's (skipped); the title and column-name rows aren't counted.
+    // Cleo's row (another store, an error) and Zed's (skipped by the manager); the title and column-name rows aren't counted.
     await expect(page.getByTestId("import-summary")).toContainText("2 rows skipped");
   });
 
