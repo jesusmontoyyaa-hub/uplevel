@@ -23,6 +23,7 @@ export function AppHeader({
     { href: `/${slug}/manage/employees`, label: "Employees" },
     { href: `/${slug}/manage/stores`, label: "Stores" },
     { href: `/${slug}/manage/goals`, label: "Goals" },
+    { href: `/${slug}/manage/uploads`, label: "Uploads" },
     { href: `/${slug}/manage/settings`, label: "Settings" },
   ];
   const employeeNav = [{ href: `/${slug}/me`, label: "My dashboard" }];
