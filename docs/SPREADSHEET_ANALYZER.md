@@ -5,9 +5,35 @@
 Allow businesses to upload existing Excel and CSV sales reports and automatically identify employee performance opportunities.
 
 ## Supported Formats
-- CSV
-- XLSX
-- XLS
+- CSV (UTF-8, UTF-16 or Windows-1252; comma, semicolon, tab or pipe separated)
+- XLSX (one worksheet with data)
+
+Legacy `.xls` files are not supported (decision 12): save them as `.xlsx` or
+CSV. Limits: 10 MB, 5,000 data rows, 200 columns.
+
+## How an import works (Milestone 5)
+
+1. **Upload** (Uploads > Upload a spreadsheet). The server checks the file's
+   real contents, stores it privately and stages its rows.
+2. **Map columns.** UPLEVEL finds the column-names row (even below a title)
+   and suggests which column holds the employee name, code or email, the
+   store, the period and each KPI's value and target, using KPI names, keys
+   and aliases. A saved template for the same column names is applied
+   automatically. Both layouts work:
+   - *wide*: one row per employee, one column per KPI;
+   - *long*: one row per employee per KPI, with KPI-name and value columns.
+3. **Review.** Every row is checked and shown as valid, warning or error, with
+   the reason. The manager links or skips unmatched employees, confirms how
+   0-1 percentages are written, and sees exactly which results will be added,
+   replaced (old and new values) or left unchanged, and where each target
+   comes from (file, employee goal, store goal or business goal).
+4. **Import.** Replacing results and skipping rows with errors each need a
+   tick. The import is all or nothing and re-checks every row.
+5. **History.** The Uploads page lists past uploads and templates. Original
+   files are deleted after the retention period, or earlier on request;
+   imported results are kept.
+
+Row checks and their codes are listed in `src/lib/import/validate.ts`.
 
 ## Required Data Fields
 - Employee name or unique employee identifier
@@ -156,7 +182,7 @@ Never assume the cause of poor performance based only on a KPI.
 ## Future Enhancements
 
 - AI-assisted column mapping
-- Multiple spreadsheet templates
+- Several worksheets per workbook
 - Automatic reporting period comparisons
 - Voice coaching recommendations
 - Predictive performance trends

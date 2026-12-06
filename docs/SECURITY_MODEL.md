@@ -69,12 +69,40 @@ one. Being a manager in Business A gives no rights in Business B.
 - A file can be stored only once, by someone allowed to access that upload,
   and never overwritten.
 - `file_expires_at` is set by the database to at most 30 days after upload.
-  A scheduled server job (Milestone 5) deletes expired files through the
-  Supabase Storage API and then calls `mark_upload_file_deleted()`, which also
-  erases the raw cell values staged in `upload_rows`. Validated
-  `performance_records` are kept.
-- The server parser (Milestone 5) must re-check the real file type, never run
-  formulas, and enforce row and column limits.
+  The retention job (`purgeExpiredUploadFiles()`) deletes expired files through
+  the Supabase Storage API and then calls `mark_upload_file_deleted()`, which
+  also erases the raw cell values staged in `upload_rows`. Validated
+  `performance_records` and their history are kept. The job runs as the
+  service role, only through `POST /api/jobs/purge-upload-files` with
+  `Authorization: Bearer <JOBS_SECRET>` (compared in constant time). Without
+  `JOBS_SECRET`, or with a wrong one, the route answers 404. It returns counts
+  only. Scheduling is Milestone 9.
+
+## Spreadsheet imports (Milestone 5)
+
+See [adr/0011](adr/0011-spreadsheet-imports.md). In short:
+- **Untrusted files:** the real type comes from the file's bytes, not its name.
+  `.xls`, password-protected and macro workbooks are refused. ZIP bombs are
+  stopped by checking the archive's table of contents and inflating each part
+  with a hard size cap before ExcelJS reads it. Formulas are never run.
+- **Size limits on the server:** one upload Route Handler accepts at most
+  10 MB + 64 KB and reads the body through a capped stream (Server Actions
+  keep their 1 MB limit). Same-origin requests only; 30 uploads per user per
+  hour. 5,000 rows, 200 columns, one data worksheet.
+- **The browser never decides what is imported.** The import is one database
+  function, `import_upload()`, that re-checks the upload's access, every
+  row's store (`can_manage_store`), employees, KPIs, periods, values and
+  duplicates, and that the counts the manager confirmed still hold. Any
+  failure writes nothing. Composite foreign keys keep every row inside the
+  business.
+- **No silent overwrites:** replacements need explicit confirmation, previous
+  values go to `performance_record_history` (same store-based visibility as
+  results; employees can't read it), and imports are audited.
+- **Frozen once finished:** imported, cancelled and failed uploads and their
+  rows can't be changed directly; imported uploads can't be deleted; the app
+  can't mark an upload imported itself or change `imported_at`.
+- **Employees never see uploads,** staged rows, import plans or history.
+  Coaching transcripts are untouched by imports.
 
 ## Sign-in and invitations
 
@@ -119,7 +147,9 @@ Resetting a password signs out every other device. See
 - `NEXT_PUBLIC_*` variables reach the browser. Only the Supabase URL and the
   publishable key may use that prefix. The app refuses to start if a variable
   that looks like a secret is marked public.
-- `SUPABASE_SECRET_KEY` (bypasses RLS) and `OPENAI_API_KEY` are server-only.
+- `SUPABASE_SECRET_KEY` (bypasses RLS), `JOBS_SECRET` and `OPENAI_API_KEY` are server-only.
+  The admin client is used only where a guard test allows it: rate limits, the
+  invitation preview and the retention job route.
   They live in `src/lib/env/server.ts` and `src/lib/supabase/admin.ts`, which
   import `server-only`, so importing them into browser code breaks the build.
 - `.env*` files are git-ignored. Only `.env.example` (no values) is committed.
