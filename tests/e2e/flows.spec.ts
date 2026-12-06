@@ -1,4 +1,5 @@
 import { expect, test, type Browser, type Page } from "@playwright/test";
+import { localAdminClient } from "./admin";
 import { waitForEmailLink } from "./mailpit";
 
 /**
@@ -73,6 +74,15 @@ test("an owner registers, confirms their email and creates a business", async ({
   await expect(ownerPage).toHaveURL(new RegExp(`/${slug}/manage`));
   await expect(ownerPage.getByRole("heading", { name: BUSINESS })).toBeVisible();
   await expect(ownerPage.getByText("You are its owner")).toBeVisible();
+
+  // The session cookie must be unreadable by page scripts and not sent cross-site.
+  const sessionCookies = (await ownerPage.context().cookies()).filter((c) => c.name.startsWith("sb-") && c.name.includes("auth-token"));
+  expect(sessionCookies.length).toBeGreaterThan(0);
+  for (const cookie of sessionCookies) {
+    expect(cookie.httpOnly, cookie.name).toBe(true);
+    expect(cookie.sameSite, cookie.name).toBe("Lax");
+  }
+  expect(await ownerPage.evaluate(() => document.cookie)).not.toContain("auth-token");
 });
 
 test("the owner adds a store and roster entries", async () => {
@@ -167,6 +177,56 @@ test("an employee joins and sees only their own dashboard", async ({ browser }) 
   await employeePage.context().close();
 });
 
+test("dashboards show each role exactly the results it may see", async ({ browser }) => {
+  // Insert fictional results straight into the LOCAL test database:
+  // Eli (Downtown) 31% vs 35%, and Sam (Uptown) 40% vs 35%.
+  const admin = localAdminClient();
+  const { data: org } = await admin.from("organizations").select("id").eq("slug", slug).single();
+  const orgId = org!.id as string;
+  const { data: metric } = await admin.from("metric_definitions")
+    .insert({ organization_id: orgId, key: "accessory_attach_rate", name: "Accessory attach rate", value_type: "percent" })
+    .select("id").single();
+  const { data: roster } = await admin.from("employees").select("id, full_name, store_id").eq("organization_id", orgId);
+  const row = (name: string) => roster!.find((e) => e.full_name === name)!;
+  const { error } = await admin.from("performance_records").insert([
+    { organization_id: orgId, employee_id: row("Eli Example").id, store_id: row("Eli Example").store_id, metric_id: metric!.id,
+      period_start: "2026-11-01", period_end: "2026-11-30", actual_value: 31, target_value: 35 },
+    { organization_id: orgId, employee_id: row("Sam Sample").id, store_id: row("Sam Sample").store_id, metric_id: metric!.id,
+      period_start: "2026-11-01", period_end: "2026-11-30", actual_value: 40, target_value: 35 },
+  ]);
+  expect(error).toBeNull();
+
+  const tile = (page: Page, label: string) =>
+    page.getByTestId("stat-tile").filter({ hasText: label }).getByTestId("stat-value");
+
+  // Owner: whole business (2 stores, 2 employees, 2 results).
+  await ownerPage.goto(`/${slug}/manage`);
+  await expect(tile(ownerPage, "Results imported")).toHaveText("2");
+  await expect(tile(ownerPage, "Employees")).toHaveText("2");
+  await expect(tile(ownerPage, "Stores")).toHaveText("2");
+
+  // Manager of Downtown only: 1 store, 1 employee, 1 result.
+  const managerPage = await freshPage(browser);
+  await login(managerPage, people.manager.email);
+  await expect(managerPage).toHaveURL(new RegExp(`/${slug}/manage`));
+  await expect(tile(managerPage, "Your stores")).toHaveText("1");
+  await expect(tile(managerPage, "Employees")).toHaveText("1");
+  await expect(tile(managerPage, "Results imported")).toHaveText("1");
+  await managerPage.context().close();
+
+  // Employee: only their own result, never a coworker's.
+  const employeePage = await freshPage(browser);
+  await login(employeePage, people.employee.email);
+  await expect(employeePage).toHaveURL(new RegExp(`/${slug}/me`));
+  const results = employeePage.getByTestId("result-row");
+  await expect(results).toHaveCount(1);
+  await expect(results).toContainText("Accessory attach rate");
+  await expect(results).toContainText("31%");
+  await expect(results).toContainText("35%");
+  await expect(employeePage.getByText("40%")).toHaveCount(0);
+  await employeePage.context().close();
+});
+
 test("people outside a business get a not-found page for it", async ({ browser }) => {
   const outsider = await freshPage(browser);
   const outsiderPerson = { name: "Otto Outsider", email: email("outsider") };
@@ -178,6 +238,11 @@ test("people outside a business get a not-found page for it", async ({ browser }
 });
 
 test("an employee can reset a forgotten password", async ({ browser }) => {
+  // A session on "another device" that should be ended by the reset.
+  const otherDevice = await freshPage(browser);
+  await login(otherDevice, people.employee.email);
+  await expect(otherDevice).toHaveURL(new RegExp(`/${slug}/me`));
+
   const page = await freshPage(browser);
   const requestedAt = new Date(Date.now() - 1000);
   await page.goto("/forgot-password");
@@ -192,6 +257,11 @@ test("an employee can reset a forgotten password", async ({ browser }) => {
   await page.getByLabel("Confirm new password").fill(NEW_PASSWORD);
   await page.getByRole("button", { name: "Save new password" }).click();
   await expect(page).toHaveURL(/\/organizations\?notice=password-updated/);
+
+  // The other device is signed out by the reset.
+  await otherDevice.goto(`/${slug}/me`);
+  await expect(otherDevice).toHaveURL(/\/login\?next=/);
+  await otherDevice.context().close();
 
   await page.getByRole("button", { name: "Sign out" }).click();
   await expect(page).toHaveURL(/\/login/);
@@ -231,6 +301,13 @@ test("an owner of two businesses can switch between them", async () => {
   // The second business's data is separate: it has no stores yet.
   await ownerPage.goto(`/${slug}/manage/stores`);
   await expect(ownerPage.getByTestId("store-row")).toHaveCount(2);
+});
+
+test("signed-in users can open Change password from their account", async () => {
+  await ownerPage.goto("/account");
+  await ownerPage.getByRole("link", { name: "Change password" }).click();
+  await expect(ownerPage).toHaveURL(/\/forgot-password$/);
+  await expect(ownerPage.getByRole("heading", { name: "Reset your password" })).toBeVisible();
 });
 
 test("signing out ends the session", async () => {

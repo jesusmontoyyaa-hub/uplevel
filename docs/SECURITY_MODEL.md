@@ -88,6 +88,13 @@ See [adr/0008](adr/0008-authentication-flows.md) for details. In short:
 - Repeated logins, sign-ups, password resets, invitations and invitation
   attempts are limited.
 
+## Session cookies
+
+The sign-in cookie can't be read by page scripts (`httpOnly`), isn't sent with
+cross-site form posts (`SameSite=Lax`), and is HTTPS-only on HTTPS sites.
+Resetting a password signs out every other device. See
+[adr/0008](adr/0008-authentication-flows.md).
+
 ## Secrets
 
 - `NEXT_PUBLIC_*` variables reach the browser. Only the Supabase URL and the

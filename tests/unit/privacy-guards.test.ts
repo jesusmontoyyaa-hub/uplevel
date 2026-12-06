@@ -40,6 +40,16 @@ describe("privacy guards", () => {
     expect(offenders).toEqual([]);
   });
 
+  it("every server-side Supabase client uses the hardened session cookie", () => {
+    const creators = files.filter((f) => f.text.includes("createServerClient("));
+    expect(creators.length).toBeGreaterThan(0);
+    for (const f of creators) expect(f.text, f.path).toContain("cookieOptions: authCookieOptions()");
+  });
+
+  it("no browser-side Supabase client exists (the session cookie is httpOnly)", () => {
+    expect(files.filter((f) => f.text.includes("createBrowserClient")).map((f) => f.path)).toEqual([]);
+  });
+
   it("the admin client is only used where documented", () => {
     const allowed = ["src/lib/supabase/admin.ts", "src/lib/security/rate-limit.ts", "src/app/invite/[token]/page.tsx"];
     const offenders = files

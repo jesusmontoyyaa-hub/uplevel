@@ -3,6 +3,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { safeNextPath } from "@/lib/auth/redirect";
 import { isPublicPath, isSignedOutOnlyPath } from "@/lib/auth/public-paths";
 import { getPublicEnv } from "@/lib/env/public";
+import { authCookieOptions } from "@/lib/supabase/cookie-options";
 
 /**
  * Runs before every page request:
@@ -16,6 +17,7 @@ export async function proxy(request: NextRequest) {
   const env = getPublicEnv();
 
   const supabase = createServerClient(env.NEXT_PUBLIC_SUPABASE_URL, env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY, {
+    cookieOptions: authCookieOptions(),
     cookies: {
       getAll() {
         return request.cookies.getAll();

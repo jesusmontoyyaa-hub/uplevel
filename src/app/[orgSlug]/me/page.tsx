@@ -85,7 +85,7 @@ export default async function EmployeeDashboard({ params }: PageProps<"/[orgSlug
                   </thead>
                   <tbody className="divide-y divide-border">
                     {results!.data!.map((r) => (
-                      <tr key={r.id}>
+                      <tr key={r.id} data-testid="result-row">
                         <td className="py-2 pr-4">{r.metric_definitions?.name ?? "KPI"}</td>
                         <td className="py-2 pr-4 text-muted">{r.period_start} – {r.period_end}</td>
                         <td className="py-2 pr-4 tabular-nums">{formatValue(r.actual_value, r.metric_definitions?.value_type)}</td>

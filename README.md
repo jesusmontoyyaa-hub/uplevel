@@ -76,7 +76,7 @@ deploys, and neither run touches a hosted Supabase project.
 ```
 src/app/                  Next.js routes (placeholder home page for now)
 src/lib/env/              validated environment variables
-src/lib/supabase/         Supabase clients: browser, server (as the user), admin (server-only)
+src/lib/supabase/         Supabase clients: server (as the user), admin (server-only), session cookie options
 supabase/migrations/      database schema, security helpers, RLS, secure functions, storage
 supabase/seed.sql         fictional businesses for local development and tests
 supabase/tests/           pgTAP security tests

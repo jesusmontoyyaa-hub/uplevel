@@ -158,6 +158,12 @@ export async function resetPasswordAction(_prev: FormState, formData: FormData):
   const { error } = await supabase.auth.updateUser({ password: parsed.data.password });
   if (error) return { status: "error", message: authErrorMessage(error.code) };
 
+  // A password is often reset because an account may be compromised: end
+  // every OTHER session (other browsers and devices) so an attacker who had
+  // the old password is signed out. This browser stays signed in.
+  const { error: signOutError } = await supabase.auth.signOut({ scope: "others" });
+  if (signOutError) console.error("signing out other sessions failed", signOutError.code);
+
   redirect("/organizations?notice=password-updated");
 }
 

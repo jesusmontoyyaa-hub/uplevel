@@ -14,6 +14,11 @@ describe("which pages need sign-in", () => {
 
   it("sends signed-in users away from sign-in pages only", () => {
     expect(isSignedOutOnlyPath("/login")).toBe(true);
+    expect(isSignedOutOnlyPath("/register")).toBe(true);
     expect(isSignedOutOnlyPath("/reset-password")).toBe(false);
+  });
+
+  it("lets signed-in users reach the password change page", () => {
+    expect(isSignedOutOnlyPath("/forgot-password")).toBe(false);
   });
 });

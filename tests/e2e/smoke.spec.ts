@@ -39,4 +39,5 @@ test("security headers are present", async ({ request }) => {
   expect(response.headers()["x-frame-options"]).toBe("DENY");
   expect(response.headers()["x-content-type-options"]).toBe("nosniff");
   expect(response.headers()["x-powered-by"]).toBeUndefined();
+  expect(response.headers()["strict-transport-security"]).toContain("max-age=63072000");
 });

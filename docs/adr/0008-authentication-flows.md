@@ -16,6 +16,18 @@
 - Responses never reveal whether an email address has an account. That
   covers sign-up, login errors and password-reset requests.
 
+## Session cookie and sessions
+- Sessions are read only on the server, so the Supabase session cookie is
+  `httpOnly` (page scripts can't read it), `SameSite=Lax`, and `Secure`
+  whenever `SITE_URL` is HTTPS (`src/lib/supabase/cookie-options.ts`). There's
+  deliberately no browser-side Supabase client. Adding one needs a design
+  review, because it would need a script-readable session.
+- Changing or resetting a password signs out every other session for that
+  account (`signOut({ scope: "others" })`). Signing out normally ends all
+  sessions (Supabase's default "global" scope).
+- `Strict-Transport-Security` tells browsers to use HTTPS for two years
+  (ignored on plain-HTTP local development).
+
 ## Businesses and invitations
 - Owners register, confirm their email, then create the business on
   `/onboarding` (`create_organization`). There's a limit of 5 new businesses
