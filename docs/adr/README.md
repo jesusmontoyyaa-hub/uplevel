@@ -14,3 +14,4 @@ don't rewrite old ones, supersede them.
 | [0006](0006-tooling.md) | pnpm, Next.js 16, local-only development |
 | [0007](0007-no-cache-components.md) | Cache Components disabled; per-request rendering |
 | [0008](0008-authentication-flows.md) | Authentication flows, invitations and attempt limits |
+| [0009](0009-kpi-analysis-engine.md) | KPI Analysis Engine: pure, deterministic, approved rules |

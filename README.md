@@ -3,10 +3,11 @@
 AI-powered sales performance and coaching platform for wireless retail teams.
 *Turn performance gaps into progress.*
 
-> **Status: Milestone 2 (sign-in and onboarding) in review.** Registration,
-> login, password reset, business creation, invitations, the business switcher
-> and basic dashboards are built and tested. Nothing is deployed, and all data
-> is fictional.
+> **Status: Milestones 1 and 2 merged; Milestone 3 (KPI Analysis Engine) in
+> review.** Sign-in, onboarding, invitations, the business switcher and basic
+> dashboards are live in `main`. The KPI engine calculates achievement,
+> classifications and coaching priorities (`docs/KPI_ENGINE.md`); it is not
+> yet connected to dashboards. Nothing is deployed, and all data is fictional.
 
 ## Documentation
 
@@ -17,6 +18,7 @@ AI-powered sales performance and coaching platform for wireless retail teams.
 | [docs/SECURITY_MODEL.md](docs/SECURITY_MODEL.md) | Who can see what, and how it's enforced |
 | [docs/APP_ARCHITECTURE.md](docs/APP_ARCHITECTURE.md) | App structure and milestones |
 | [docs/SPREADSHEET_ANALYZER.md](docs/SPREADSHEET_ANALYZER.md) | Upload, mapping and KPI rules |
+| [docs/KPI_ENGINE.md](docs/KPI_ENGINE.md) | KPI Analysis Engine: calculations, classification, coaching priorities, limitations |
 | [docs/AI_COACH_BLUEPRINT.md](docs/AI_COACH_BLUEPRINT.md) | AI coach behavior and safety |
 | [docs/adr/](docs/adr/README.md) | Why key technical decisions were made |
 
@@ -75,6 +77,7 @@ deploys, and neither run touches a hosted Supabase project.
 
 ```
 src/app/                  Next.js routes (placeholder home page for now)
+src/lib/kpi/              KPI Analysis Engine (pure, deterministic; see docs/KPI_ENGINE.md)
 src/lib/env/              validated environment variables
 src/lib/supabase/         Supabase clients: server (as the user), admin (server-only), session cookie options
 supabase/migrations/      database schema, security helpers, RLS, secure functions, storage
