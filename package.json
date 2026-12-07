@@ -12,7 +12,8 @@
     "test:watch": "vitest",
     "db:test": "bash scripts/db-test.sh",
     "test:integration": "vitest run --config vitest.integration.config.ts",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test",
+    "demo:seed": "node scripts/demo/seed-demo.mjs"
   },
   "dependencies": {
     "@supabase/ssr": "0.12.7",
