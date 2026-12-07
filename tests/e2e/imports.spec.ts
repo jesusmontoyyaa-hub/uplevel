@@ -190,6 +190,16 @@ test.describe("store manager on desktop", () => {
     await expect(page.getByTestId("import-summary")).toContainText("2 rows skipped");
   });
 
+  test("the same file uploaded again, under another name, is flagged but not blocked", async () => {
+    await upload(page, "november-copy.csv", FIRST_FILE);
+    await expect(page).toHaveURL(/\/mapping$/);
+    const notice = page.getByTestId("duplicate-notice");
+    await expect(notice).toContainText("identical to “november.csv”, imported");
+    await expect(notice.getByRole("link", { name: "Open the earlier upload" })).toBeVisible();
+    // Still allowed: the manager can continue (it would change nothing) or cancel.
+    await expect(page.getByRole("button", { name: "Check rows" })).toBeEnabled();
+  });
+
   test("re-import: the template maps the file, and replacing needs confirmation", async () => {
     await upload(page, "november-corrected.csv", SECOND_FILE);
     await expect(page).toHaveURL(/\/mapping$/);

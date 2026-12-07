@@ -9,6 +9,7 @@ import {
   importMappingSchema,
   suggestMapping,
   validateRows,
+  type EarlierCopy,
   type ImportMapping,
   type ImportMetric,
   type Issue,
@@ -73,6 +74,18 @@ export type UploadRecord = {
 
 export const UPLOAD_COLUMNS =
   "id, organization_id, store_id, uploaded_by, original_file_name, file_format, file_size_bytes, sha256, storage_path, status, mapping, mapping_template_id, sheet_name, reporting_period_start, reporting_period_end, row_count, valid_row_count, warning_row_count, error_row_count, error_message, file_expires_at, file_deleted_at, imported_at, import_summary, created_at";
+
+/**
+ * Other uploads of exactly the same file in this business that the signed-in
+ * user can see (Row Level Security decides), newest first.
+ */
+export async function findEarlierCopies(db: Db, upload: Pick<UploadRecord, "id" | "organization_id" | "sha256">): Promise<EarlierCopy[]> {
+  const { data } = await db.from("performance_uploads")
+    .select("id, original_file_name, created_at, status, imported_at")
+    .eq("organization_id", upload.organization_id).eq("sha256", upload.sha256).neq("id", upload.id)
+    .order("created_at", { ascending: false }).limit(20);
+  return (data ?? []).map((u) => ({ id: u.id, fileName: u.original_file_name, createdAt: u.created_at, status: u.status, importedAt: u.imported_at }));
+}
 
 export async function getUpload(db: Db, orgId: string, uploadId: string): Promise<UploadRecord | null> {
   const { data } = await db.from("performance_uploads").select(UPLOAD_COLUMNS)

@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
+import { DuplicateNotice } from "@/components/imports/duplicate-notice";
 import { MappingForm, type MappingFormInitial } from "@/components/imports/forms";
 import { PageTitle } from "@/components/org/app-header";
 import { Card } from "@/components/ui/card";
@@ -9,7 +10,7 @@ import { columnLetter, importMappingSchema, MAX_HEADER_ROW, suggestMapping, type
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { uuidSchema } from "@/lib/validation/forms";
 import { saveMappingAction } from "@/server/actions/imports";
-import { getUpload, loadImportContext, loadStagedRows, rowsAsGrid, suggestUploadMapping } from "@/server/import/service";
+import { findEarlierCopies, getUpload, loadImportContext, loadStagedRows, rowsAsGrid, suggestUploadMapping } from "@/server/import/service";
 
 export const metadata: Metadata = { title: "Map columns" };
 
@@ -49,7 +50,7 @@ export default async function MappingPage({ params, searchParams }: PageProps<"/
   const detailPath = `/${orgSlug}/manage/uploads/${upload.id}`;
   if (!["parsed", "mapped", "validated"].includes(upload.status) || upload.file_deleted_at) redirect(detailPath);
 
-  const [rows, context] = await Promise.all([loadStagedRows(supabase, upload.id), loadImportContext(supabase, membership)]);
+  const [rows, context, copies] = await Promise.all([loadStagedRows(supabase, upload.id), loadImportContext(supabase, membership), findEarlierCopies(supabase, upload)]);
   const saved = importMappingSchema.safeParse(upload.mapping);
   const suggestion = saved.success ? { mapping: saved.data, templateName: null } : await suggestUploadMapping(supabase, membership.organization.id, rows, context.metrics);
 
@@ -71,6 +72,7 @@ export default async function MappingPage({ params, searchParams }: PageProps<"/
   return (
     <>
       <PageTitle title="Map columns" description={`Step 2 of 3: tell UPLEVEL what each column of “${upload.original_file_name}” holds.`} />
+      <DuplicateNotice copies={copies} uploadsPath={`/${orgSlug}/manage/uploads`} />
       <Card title="Column names" description="The row that holds the column names. Rows above it are ignored.">
         <form method="get" className="flex flex-col gap-2 sm:flex-row sm:items-end">
           <div className="flex min-w-0 flex-1 flex-col gap-1.5">

@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
+import { DuplicateNotice } from "@/components/imports/duplicate-notice";
 import { ActionButton, EmployeeLinkForm, ImportForm, PercentScaleForm, TemplateForm } from "@/components/imports/forms";
 import { PageTitle } from "@/components/org/app-header";
 import { Card } from "@/components/ui/card";
@@ -18,7 +19,7 @@ import {
   saveTemplateAction,
   setPercentScaleAction,
 } from "@/server/actions/imports";
-import { getUpload, loadImportContext, loadImportPlan, loadSavedRows, planCounts, type PlanLine, type SavedRow } from "@/server/import/service";
+import { findEarlierCopies, getUpload, loadImportContext, loadImportPlan, loadSavedRows, planCounts, type PlanLine, type SavedRow } from "@/server/import/service";
 import { UPLOAD_STATUS_LABELS } from "../status";
 
 export const metadata: Metadata = { title: "Upload" };
@@ -78,10 +79,11 @@ export default async function UploadDetailPage({ params }: PageProps<"/[orgSlug]
   const act = <T extends unknown[], R>(fn: (slug: string, id: string, ...rest: T) => R) => fn.bind(null, orgSlug, upload.id);
   const validated = upload.status === "validated";
   const imported = upload.status === "imported";
-  const [rows, context, plan] = await Promise.all([
+  const [rows, context, plan, copies] = await Promise.all([
     validated || imported ? loadSavedRows(supabase, upload.id) : Promise.resolve([] as SavedRow[]),
     loadImportContext(supabase, membership),
     validated ? loadImportPlan(supabase, upload.id) : Promise.resolve([] as PlanLine[]),
+    validated ? findEarlierCopies(supabase, upload) : Promise.resolve([]),
   ]);
 
   const metricName = new Map(context.metrics.map((m) => [m.id, m.name]));
@@ -119,6 +121,8 @@ export default async function UploadDetailPage({ params }: PageProps<"/[orgSlug]
         title={upload.original_file_name}
         description={validated ? "Step 3 of 3: review every row, then import." : `Status: ${UPLOAD_STATUS_LABELS[upload.status]}`}
       />
+
+      {validated ? <DuplicateNotice copies={copies} uploadsPath={`/${orgSlug}/manage/uploads`} /> : null}
 
       <Card title="Summary">
         <dl className="grid grid-cols-2 gap-3 text-sm sm:grid-cols-4" data-testid="upload-summary">

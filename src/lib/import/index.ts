@@ -14,3 +14,4 @@ export * from "./mapping";
 export * from "./match";
 export * from "./validate";
 export * from "./form";
+export * from "./duplicates";
