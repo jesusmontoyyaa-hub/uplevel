@@ -192,6 +192,36 @@ describe("every row is checked again at import time", () => {
     expect(data ?? []).toEqual([]);
   });
 
+  it("a forged row for another store's employee, under the manager's own store, is refused", async () => {
+    // E2 works at S2. M1 manages only S1, so M1 may not put results on E2's dashboard.
+    const upload = await stageUpload(m1, storeS1, [{ employee: e2, store: storeS1, actual: 8 }]);
+    const { error } = await m1.client.rpc("import_upload", { p_upload_id: upload.id, p_expected_added: 1, p_expected_replaced: 0 });
+    expect(error?.code).toBe("42501");
+    expect(error?.message).toMatch(/employee/);
+    expect(await records(adminClient(), upload.id)).toEqual([]);
+  });
+
+  it("an upload declared for one store can't import another store's rows", async () => {
+    const upload = await stageUpload(ownerA, storeS1, [{ employee: e2, store: storeS2, actual: 8 }]);
+    const { error } = await ownerA.client.rpc("import_upload", { p_upload_id: upload.id, p_expected_added: 1, p_expected_replaced: 0 });
+    expect(error?.code).toBe("UPI07");
+    expect(await records(adminClient(), upload.id)).toEqual([]);
+  });
+
+  it("a target that claims to come from a goal must match that goal", async () => {
+    const upload = await stageUpload(ownerA, null, [{ employee: e2, store: storeS2, actual: 8, target: 50 }]);
+    const forged = await ownerA.client.rpc("save_upload_rows", {
+      p_upload_id: upload.id, p_reset: true,
+      p_rows: [{ row_number: 2, status: "valid", issues: [], employee_id: e2, store_id: storeS2,
+        normalized: { period_start: PERIOD.start, period_end: PERIOD.end, values: [{ metric_id: kpiId, actual: 8, target: 50, target_source: "organization_goal" }] } }],
+    });
+    expect(forged.error).toBeNull();
+    await mustSucceed(ownerA.client.from("performance_uploads").update({ status: "validated" }).eq("id", upload.id), "validated");
+    const { error } = await ownerA.client.rpc("import_upload", { p_upload_id: upload.id, p_expected_added: 1, p_expected_replaced: 0 });
+    expect(error?.code).toBe("UPI07"); // this business has no goal for the KPI
+    expect(await records(adminClient(), upload.id)).toEqual([]);
+  });
+
   it("the same result twice in one file is refused", async () => {
     const upload = await stageUpload(ownerA, null, [
       { employee: e2, store: storeS2, actual: 1 },

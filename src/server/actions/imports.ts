@@ -154,8 +154,8 @@ const IMPORT_ERRORS: Record<string, string> = {
   UPI03: "Some rows have errors. Fix the file, or confirm that those rows should be skipped.",
   UPI05: "The same result appears more than once in this file.",
   UPI06: "There is nothing to import.",
-  UPI07: "A row has an invalid employee, KPI, period or value. Check the upload again.",
-  "42501": "You can't import one or more of these rows (check the stores you manage).",
+  UPI07: "A row has an invalid employee, store, KPI, period, value or target (goals may have changed). Choose \"Check again\" and review the preview.",
+  "42501": "You can't import one or more of these rows (check the stores and employees you manage).",
 };
 
 /** Import the checked rows: all or nothing. */

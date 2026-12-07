@@ -4,7 +4,7 @@
 -- (Downtown), Erin and Casey (Riverside).
 begin;
 \ir helpers/session.psql
-select plan(64);
+select plan(77);
 
 -- A fictional multi-store upload by Maya ----------------------------------------------------------
 select tests.login('maya');
@@ -205,7 +205,7 @@ update public.performance_uploads set status = 'parsed' where id = :'up3';
 create function pg_temp.row_json(p_row int, p_metric text, p_actual numeric) returns jsonb language sql as $$
   select jsonb_build_object('row_number', p_row, 'status', 'valid', 'employee_id', tests.employee('Eli'), 'store_id', tests.store('Downtown'),
     'normalized', jsonb_build_object('period_start', '2026-11-01', 'period_end', '2026-11-30',
-      'values', jsonb_build_array(jsonb_build_object('metric_id', p_metric, 'actual', p_actual, 'target', 1))))
+      'values', jsonb_build_array(jsonb_build_object('metric_id', p_metric, 'actual', p_actual, 'target', 1, 'target_source', 'file'))))
 $$;
 select public.save_upload_rows(:'up3', jsonb_build_array(pg_temp.row_json(2, '50000000-0000-0000-0000-000000000002', 5),
                                                        pg_temp.row_json(3, '50000000-0000-0000-0000-000000000002', 6)), true);
@@ -229,6 +229,89 @@ select throws_ok(format('select public.import_upload(%L, 2, 0, false)', :'up3'),
   'results for a disabled KPI are refused');
 select is_empty(format('select 1 from public.performance_records where upload_id = %L', :'up3'),
   'nothing from a refused import was written');
+
+-- The database re-checks employees, the upload's store and targets (PR #6 review) ----------------------
+select tests.logout();
+select id as other_business_employee from public.employees where organization_id = tests.org('bluepeak') limit 1 \gset
+create function pg_temp.val(p_row int, p_employee uuid, p_store uuid, p_metric text, p_actual numeric, p_target numeric, p_source text)
+returns jsonb language sql as $$
+  select jsonb_build_object('row_number', p_row, 'status', 'valid', 'employee_id', p_employee, 'store_id', p_store,
+    'normalized', jsonb_build_object('period_start', '2026-11-01', 'period_end', '2026-11-30',
+      'values', jsonb_build_array(jsonb_build_object('metric_id', p_metric, 'actual', p_actual, 'target', p_target, 'target_source', p_source))))
+$$;
+create function pg_temp.stage(p_up uuid, p_rows jsonb) returns void language plpgsql as $$
+begin
+  perform public.save_upload_rows(p_up, p_rows, true);
+  update public.upload_rows set status = 'skipped' where upload_id = p_up and status = 'pending';
+  update public.performance_uploads set status = 'validated' where id = p_up;
+end;
+$$;
+grant execute on all functions in schema pg_temp to authenticated;
+
+select tests.login('maya');
+insert into public.performance_uploads (organization_id, store_id, original_file_name, file_format, file_size_bytes, sha256)
+values (tests.org('northwind'), tests.store('Downtown'), 'forged.csv', 'csv', 10, repeat('a', 64)) returning id as up4 \gset
+insert into public.upload_rows (organization_id, upload_id, row_number, raw)
+select tests.org('northwind'), :'up4', n, '[]' from generate_series(2, 3) n;
+update public.performance_uploads set status = 'parsed' where id = :'up4';
+
+select throws_ok(format($$select public.save_upload_rows(%L, jsonb_build_array(pg_temp.val(2, %L, tests.store('Downtown'),
+  '50000000-0000-0000-0000-000000000002', 5, 40, 'store_goal')), true)$$, :'up4', :'other_business_employee'), '23503', null,
+  'an employee of another business cannot even be saved in a checked row');
+
+select pg_temp.stage(:'up4', jsonb_build_array(pg_temp.val(2, tests.employee('Erin'), tests.store('Downtown'),
+  '50000000-0000-0000-0000-000000000002', 5, 40, 'store_goal')));
+select throws_ok(format('select public.import_upload(%L, 1, 0)', :'up4'), '42501', null,
+  'a manager cannot import results for an employee of a store they do not manage, even under their own store');
+
+select pg_temp.stage(:'up4', jsonb_build_array(pg_temp.val(2, tests.employee('Eli'), tests.store('Downtown'),
+  '50000000-0000-0000-0000-000000000002', null, 40, 'store_goal')));
+select throws_ok(format('select public.import_upload(%L, 1, 0)', :'up4'), 'UPI07', null, 'a result without a value is refused');
+
+select pg_temp.stage(:'up4', jsonb_build_array(pg_temp.val(2, tests.employee('Eli'), tests.store('Downtown'),
+  '50000000-0000-0000-0000-000000000001', 30, 99, 'organization_goal')));
+select throws_ok(format('select public.import_upload(%L, 1, 0)', :'up4'), 'UPI07', null,
+  'a goal target that is not the goal''s value is refused');
+
+select pg_temp.stage(:'up4', jsonb_build_array(pg_temp.val(2, tests.employee('Eli'), tests.store('Downtown'),
+  '50000000-0000-0000-0000-000000000001', 30, 35, 'store_goal')));
+select throws_ok(format('select public.import_upload(%L, 1, 0)', :'up4'), 'UPI07', null,
+  'a target claimed from the wrong kind of goal is refused');
+
+select pg_temp.stage(:'up4', jsonb_build_array(pg_temp.val(2, tests.employee('Eli'), tests.store('Downtown'),
+  '50000000-0000-0000-0000-000000000001', 30, 35, 'made_up')));
+select throws_ok(format('select public.import_upload(%L, 1, 0)', :'up4'), 'UPI07', null, 'an unknown target source is refused');
+
+select pg_temp.stage(:'up4', jsonb_build_array(pg_temp.val(2, tests.employee('Eli'), tests.store('Downtown'),
+  '50000000-0000-0000-0000-000000000001', 30, null, 'file')));
+select throws_ok(format('select public.import_upload(%L, 1, 0)', :'up4'), 'UPI07', null, 'a file target must be present');
+
+select pg_temp.stage(:'up4', jsonb_build_array(pg_temp.val(2, tests.employee('Eli'), tests.store('Downtown'),
+  '50000000-0000-0000-0000-000000000003', 30, 5, 'none')));
+select throws_ok(format('select public.import_upload(%L, 1, 0)', :'up4'), 'UPI07', null, '"no target" cannot carry a target');
+
+select pg_temp.stage(:'up4', jsonb_build_array(pg_temp.val(2, tests.employee('Eli'), tests.store('Downtown'),
+  '50000000-0000-0000-0000-000000000001', 30, null, 'none')));
+select throws_ok(format('select public.import_upload(%L, 1, 0)', :'up4'), 'UPI07', null,
+  '"no target" is refused when a goal applies (the preview is out of date)');
+select is_empty(format('select 1 from public.performance_records where upload_id = %L', :'up4'),
+  'none of the refused imports wrote anything');
+
+select pg_temp.stage(:'up4', jsonb_build_array(
+  pg_temp.val(2, tests.employee('Eli'), tests.store('Downtown'), '50000000-0000-0000-0000-000000000001', 30, 35, 'organization_goal'),
+  pg_temp.val(3, tests.employee('Eli'), tests.store('Downtown'), '50000000-0000-0000-0000-000000000002', 41, 40, 'store_goal')));
+select lives_ok(format('select public.import_upload(%L, 2, 0)', :'up4'), 'targets that match the applicable goals are imported');
+select is((select count(*)::int from public.performance_records where upload_id = :'up4'), 2, 'both results were written');
+
+select tests.login('adam');
+insert into public.performance_uploads (organization_id, store_id, original_file_name, file_format, file_size_bytes, sha256)
+values (tests.org('northwind'), tests.store('Downtown'), 'downtown-only.csv', 'csv', 10, repeat('b', 64)) returning id as up5 \gset
+insert into public.upload_rows (organization_id, upload_id, row_number, raw) values (tests.org('northwind'), :'up5', 2, '[]');
+update public.performance_uploads set status = 'parsed' where id = :'up5';
+select pg_temp.stage(:'up5', jsonb_build_array(pg_temp.val(2, tests.employee('Erin'), tests.store('Riverside'),
+  '50000000-0000-0000-0000-000000000002', 5, 30, 'store_goal')));
+select throws_ok(format('select public.import_upload(%L, 1, 0)', :'up5'), 'UPI07', null,
+  'an upload declared for one store cannot import another store''s rows, even by an administrator');
 
 -- Result history ----------------------------------------------------------------------------------------
 select tests.login('maya');

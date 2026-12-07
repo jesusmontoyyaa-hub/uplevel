@@ -354,6 +354,56 @@ revoke all on function public.upload_import_plan(uuid) from public, anon;
 grant execute on function public.upload_import_plan(uuid) to authenticated, service_role;
 
 -- -----------------------------------------------------------------------------
+-- app.goal_target(): the goal target that applies to one result, by the same
+-- rule as the KPI engine's resolveTarget() (src/lib/kpi/targets.ts): employee
+-- goals first, then store goals, then business goals; the first scope with any
+-- goal overlapping the period decides, and it must be exactly one goal
+-- covering the whole period. No row when no single goal applies.
+-- Used by import_upload() to re-check targets that came from goals.
+-- -----------------------------------------------------------------------------
+create function app.goal_target(
+  p_org uuid, p_metric uuid, p_employee uuid, p_store uuid, p_start date, p_end date
+) returns table (source text, target numeric)
+language plpgsql
+stable
+set search_path = ''
+as $$
+declare
+  v_scope record;
+  v_overlapping integer;
+  v_covering integer;
+  v_target numeric;
+begin
+  for v_scope in
+    select * from (values (1, 'employee', 'employee_goal'), (2, 'store', 'store_goal'), (3, 'organization', 'organization_goal'))
+      as s (ord, scope, source_name)
+    order by ord
+  loop
+    select count(*),
+           count(*) filter (where g.effective_from <= p_start and (g.effective_to is null or g.effective_to >= p_end)),
+           max(g.target_value) filter (where g.effective_from <= p_start and (g.effective_to is null or g.effective_to >= p_end))
+      into v_overlapping, v_covering, v_target
+    from public.goals g
+    where g.organization_id = p_org
+      and g.metric_id = p_metric
+      and g.scope::text = v_scope.scope
+      and (v_scope.scope <> 'employee' or g.employee_id = p_employee)
+      and (v_scope.scope <> 'store' or g.store_id = p_store)
+      and g.effective_from <= p_end
+      and (g.effective_to is null or g.effective_to >= p_start);
+    continue when v_overlapping = 0;
+    if v_overlapping = 1 and v_covering = 1 then
+      source := v_scope.source_name;
+      target := v_target;
+      return next;
+    end if;
+    return;
+  end loop;
+end;
+$$;
+revoke all on function app.goal_target(uuid, uuid, uuid, uuid, date, date) from public, anon, authenticated;
+
+-- -----------------------------------------------------------------------------
 -- Import an upload's checked rows: all of them, or nothing.
 --
 --   p_expected_added / p_expected_replaced: the numbers the manager saw and
@@ -424,13 +474,26 @@ begin
     raise exception 'Row %: you cannot import results for this store', v_row using errcode = '42501';
   end if;
 
-  -- Every row: a known employee, an active KPI of this business, a valid
-  -- period, and finite values (negative only where the KPI allows it).
+  -- An upload declared for one store may only contain that store's results.
+  if v_upload.store_id is not null then
+    select min(x.row_number) into v_row
+    from jsonb_to_recordset(v_plan) as x(row_number integer, store_id uuid)
+    where x.store_id is distinct from v_upload.store_id;
+    if v_row is not null then
+      raise exception 'Row %: this upload is for one store, but the row is for another', v_row using errcode = 'UPI07';
+    end if;
+  end if;
+
+  -- Every row: an employee of this business, an active KPI of this business,
+  -- a valid period, a reported value, and finite values (negative only where
+  -- the KPI allows it).
   select min(x.row_number) into v_row
   from jsonb_to_recordset(v_plan) as x(row_number integer, employee_id uuid, metric_id uuid,
                                         period_start date, period_end date, actual_value numeric, target_value numeric)
   left join public.metric_definitions m on m.id = x.metric_id and m.organization_id = v_upload.organization_id
-  where x.employee_id is null
+  left join public.employees e on e.id = x.employee_id and e.organization_id = v_upload.organization_id
+  where x.employee_id is null or e.id is null
+     or x.actual_value is null
      or m.id is null or not m.is_active
      or x.period_start is null or x.period_end is null or x.period_end < x.period_start
      or x.actual_value in ('NaN'::numeric, 'Infinity'::numeric, '-Infinity'::numeric)
@@ -438,6 +501,40 @@ begin
      or (not m.allow_negative and (x.actual_value < 0 or x.target_value < 0));
   if v_row is not null then
     raise exception 'Row %: the employee, KPI, period or a value is not valid', v_row using errcode = 'UPI07';
+  end if;
+
+  -- Every row: an employee the importer may manage (the Row Level Security
+  -- rule for employees: administrators, or managers of the employee's store).
+  -- Without this, a forged row could put results on the dashboard of an
+  -- employee from a store the importer doesn't manage.
+  select min(x.row_number) into v_row
+  from jsonb_to_recordset(v_plan) as x(row_number integer, employee_id uuid)
+  where not app.can_manage_employee(x.employee_id);
+  if v_row is not null then
+    raise exception 'Row %: you cannot import results for this employee', v_row using errcode = '42501';
+  end if;
+
+  -- Every row: a target consistent with its stated source. A file target must
+  -- be present; "no target" must have none and no goal that applies; a goal
+  -- target must be exactly the goal that applies to that employee, store and
+  -- period now (same rule as the KPI engine).
+  select min(x.row_number) into v_row
+  from jsonb_to_recordset(v_plan) as x(row_number integer, employee_id uuid, store_id uuid, metric_id uuid,
+                                        period_start date, period_end date, target_value numeric, target_source text)
+  left join lateral app.goal_target(v_upload.organization_id, x.metric_id, x.employee_id, x.store_id,
+                                    x.period_start, x.period_end) gt on true
+  where case
+          when x.target_source = 'file' then x.target_value is null
+          when x.target_source = 'none' then x.target_value is not null or gt.source is not null
+          when x.target_source in ('employee_goal', 'store_goal', 'organization_goal') then
+            gt.source is distinct from x.target_source
+            or x.target_value is null
+            or abs(x.target_value - gt.target) > 0.000000001 * greatest(1, abs(gt.target))
+          else true
+        end;
+  if v_row is not null then
+    raise exception 'Row %: the target does not match the file or the goal for this period', v_row
+      using errcode = 'UPI07', hint = 'Goals may have changed: check the rows again.';
   end if;
 
   -- The same result twice in one file.
