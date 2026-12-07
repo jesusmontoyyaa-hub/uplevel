@@ -30,6 +30,8 @@ export default defineConfig({
           { name: "settings", testMatch: /settings\.spec\.ts/, use: { ...devices["Desktop Chrome"] } },
           // Spreadsheet upload, mapping, preview and import (includes a phone-sized screen).
           { name: "imports", testMatch: /imports\.spec\.ts/, use: { ...devices["Desktop Chrome"] } },
+          // Manager and employee dashboards (includes phone-sized screens).
+          { name: "dashboards", testMatch: /dashboards\.spec\.ts/, use: { ...devices["Desktop Chrome"] } },
         ]
       : []),
   ],

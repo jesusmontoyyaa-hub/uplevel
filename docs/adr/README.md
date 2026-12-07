@@ -17,3 +17,4 @@ don't rewrite old ones, supersede them.
 | [0009](0009-kpi-analysis-engine.md) | KPI Analysis Engine: pure, deterministic, approved rules |
 | [0010](0010-business-settings-and-goal-history.md) | Business settings, markets, KPI protection and goal history |
 | [0011](0011-spreadsheet-imports.md) | Spreadsheet imports: safe reading, matching, all-or-nothing import, retention job |
+| [0012](0012-dashboards.md) | Manager and employee dashboards: one period, saved targets, no rankings |

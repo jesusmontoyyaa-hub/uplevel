@@ -3,12 +3,12 @@
 AI-powered sales performance and coaching platform for wireless retail teams.
 *Turn performance gaps into progress.*
 
-> **Status: Milestones 1-3 merged; Milestone 4 (Business Settings &
-> Configuration) in review.** Sign-in, onboarding, invitations, the business
-> switcher and basic dashboards are live in `main`, with the KPI engine
-> (`docs/KPI_ENGINE.md`). Milestone 4 adds business information, markets, KPI
-> settings and goals with preserved history. Nothing is deployed, and all data
-> is fictional.
+> **Status: Milestones 1-5 merged; Milestone 6 (Manager and Employee
+> Dashboards) in review.** Sign-in, invitations, business settings, KPI goals
+> and spreadsheet imports are in `main`, with the KPI engine
+> (`docs/KPI_ENGINE.md`). Milestone 6 adds the team overview, employee
+> profiles and each employee's own progress page (ADR 0012). Nothing is
+> deployed, and all data is fictional.
 
 ## Documentation
 

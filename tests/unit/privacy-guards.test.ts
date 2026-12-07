@@ -80,6 +80,19 @@ describe("privacy guards", () => {
     }
   });
 
+  it("the dashboard analysis is pure: its own modules and the KPI engine only", () => {
+    const dashboard = files.filter((f) => f.path.includes(`${join("src", "lib", "dashboard")}${sep}`));
+    expect(dashboard.length).toBeGreaterThanOrEqual(3);
+    for (const f of dashboard) {
+      const imports = [
+        ...[...f.text.matchAll(/^\s*(?:import|export)[^;]*?from\s+["']([^"']+)["']/gm)].map((m) => m[1]),
+        ...[...f.text.matchAll(/^\s*import\s+["']([^"']+)["']/gm)].map((m) => m[1]),
+      ];
+      for (const specifier of imports) expect(specifier, `${f.path} imports ${specifier}`).toMatch(/^(\.\/|@\/lib\/kpi$)/);
+      expect(f.text, f.path).not.toMatch(IMPURE);
+    }
+  });
+
   it("the purity check catches every impure pattern it is meant to", () => {
     for (const sample of [
       "process.env.X", "Date.now()", "new Date()", "Math.random()", "fetch(url)",

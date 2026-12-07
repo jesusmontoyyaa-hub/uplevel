@@ -59,6 +59,16 @@ Approved by the product owner on 2026-12-06. See [adr/0011](adr/0011-spreadsheet
 | 18 | **Limits:** 10 MB per file, 5,000 data rows, 200 columns, one worksheet per Excel file, checked on the server from the file's real contents. | `src/lib/import/limits.ts`, upload route, `upload_rows` checks |
 | 19 | **Result writes need the employee too** (PR #6 review): adding or changing a result requires managing both its store and its employee; owners and admins keep full access. | RLS `performance_records_insert` / `_update` (migration `20261207000100`); tests `014_result_writes_and_fingerprints`, API tests |
 | 20 | **Duplicate files are flagged, not blocked**, using only server-computed SHA-256 fingerprints (app users can't write them). | `record_upload_fingerprint()` (service role only, write-once), `findEarlierCopies()`; tests `014_result_writes_and_fingerprints`, API and browser tests |
+| 21 | **Dashboards show one reporting period at a time**, exactly as imported. The newest visible period is the default; a picker lists the others. Periods of different lengths are never combined. | `src/lib/dashboard/periods.ts`, `listPeriods()`; unit, API and browser tests |
+| 22 | **The target saved with each result is used.** A result without one shows "No target" (not enough data). Today's goals are never applied to old results. | `analyzeByEmployeeAndStore()`; unit tests |
+| 23 | **Overall employee status** is based only on enabled KPIs with a valid result and a usable saved target: Needs Attention if any needs attention, else On Track if any is on track, else At/Above Target; "Not enough data" if none can be evaluated. KPIs without a target count in the "x of y KPIs" note but don't decide the status. It is not a score. | `employeeStatus()`; unit and browser tests |
+| 24 | **Employees with results at several stores appear separately under each store**, and each store's results are analysed independently. | `analyzeByEmployeeAndStore()`, profile store sections; unit, API and browser tests |
+| 25 | **No leaderboards.** The team table is sorted by name; nobody is ranked. Employees never see coworkers. | `sortByNames()`, RLS; browser tests |
+| 26 | **History shows six periods of the same kind**, ending at the selected one. A period with no results is shown as "No results", never skipped, so the history doesn't suggest continuity that isn't there. | `buildHistory()`, `historySlots()`; unit and browser tests |
+| 27 | **No chart library or new dependencies.** Bars are plain HTML with the number written beside them. | `src/components/dashboard/parts.tsx` |
+| 28 | **Disabled KPIs are left out of the analysis.** They appear in the history, marked "Disabled KPI", only when they have results. | `analyzeByEmployeeAndStore()`, `buildHistory()`; unit and browser tests |
+| 29 | **The top three coaching priorities** from the KPI engine are shown with factual explanations. "Start coaching" arrives in Milestone 7. | `PriorityList`; browser tests |
+| 30 | **Filters:** period and store; owners and admins also get market. Filters live in the URL and can only narrow what RLS already allows. | `loadTeamDashboard()`; API tests |
 
 Details:
 

@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { Card } from "@/components/ui/card";
 import { PageTitle } from "@/components/org/app-header";
 import { EmployeeForm } from "@/components/org/forms";
@@ -40,7 +41,7 @@ export default async function EmployeesPage({ params }: PageProps<"/[orgSlug]/ma
                 <tbody className="divide-y divide-border">
                   {employees.data!.map((e) => (
                     <tr key={e.id} data-testid="employee-row">
-                      <td className="py-2 pr-4">{e.full_name}</td>
+                      <td className="py-2 pr-4"><Link href={`/${orgSlug}/manage/employees/${e.id}`} className="hover:text-accent hover:underline">{e.full_name}</Link></td>
                       <td className="py-2 pr-4 text-muted">{e.stores?.name ?? "—"}</td>
                       <td className="py-2 pr-4 text-muted">{e.employee_code ?? "—"}</td>
                       <td className="py-2">{e.user_id ? <span className="text-accent">Joined</span> : <span className="text-muted">Not invited yet</span>}</td>
