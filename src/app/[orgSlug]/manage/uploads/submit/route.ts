@@ -4,6 +4,7 @@ import { MAX_FILE_BYTES, MAX_UPLOAD_REQUEST_BYTES } from "@/lib/import";
 import { consumeRateLimit } from "@/lib/security/rate-limit";
 import { RATE_LIMITS } from "@/lib/security/rate-limit-rules";
 import { isSameOriginRequest } from "@/lib/security/same-origin";
+import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { uuidSchema } from "@/lib/validation/forms";
 import { createUpload } from "@/server/import/service";
@@ -80,7 +81,9 @@ export async function POST(request: NextRequest, { params }: RouteContext<"/[org
   }
 
   const supabase = await createSupabaseServerClient();
-  const result = await createUpload(supabase, membership, { name: file.name, bytes: new Uint8Array(await file.arrayBuffer()) }, storeId);
+  // The service-role client is passed in ONLY to record the fingerprint of the
+  // bytes this route received (app users cannot write fingerprints).
+  const result = await createUpload(supabase, createSupabaseAdminClient(), membership, { name: file.name, bytes: new Uint8Array(await file.arrayBuffer()) }, storeId);
   if (!result.ok) return json(422, { ok: false, message: result.message });
   return json(201, { ok: true, uploadId: result.uploadId });
 }

@@ -26,6 +26,10 @@ import { readSpreadsheet } from "./read-file";
  * Spreadsheet import steps on the server. Every database call uses the
  * SIGNED-IN USER's client, so Row Level Security decides what can be read
  * and written; the import itself re-checks every row (public.import_upload).
+ *
+ * One exception: the file's SHA-256 fingerprint is recorded with the trusted
+ * (service role) client passed in by the upload route, because app users
+ * cannot write fingerprints (they could otherwise copy another file's).
  */
 
 type Db = SupabaseClient;
@@ -52,7 +56,8 @@ export type UploadRecord = {
   original_file_name: string;
   file_format: "csv" | "xlsx" | "xls";
   file_size_bytes: number;
-  sha256: string;
+  /** Server-computed; null when the upload wasn't created by the upload route. */
+  sha256: string | null;
   storage_path: string;
   status: "uploaded" | "parsed" | "mapped" | "validated" | "importing" | "imported" | "failed" | "cancelled";
   mapping: unknown;
@@ -77,9 +82,11 @@ export const UPLOAD_COLUMNS =
 
 /**
  * Other uploads of exactly the same file in this business that the signed-in
- * user can see (Row Level Security decides), newest first.
+ * user can see (Row Level Security decides), newest first. Only fingerprints
+ * recorded by the server take part: an upload without one matches nothing.
  */
 export async function findEarlierCopies(db: Db, upload: Pick<UploadRecord, "id" | "organization_id" | "sha256">): Promise<EarlierCopy[]> {
+  if (!upload.sha256) return [];
   const { data } = await db.from("performance_uploads")
     .select("id, original_file_name, created_at, status, imported_at")
     .eq("organization_id", upload.organization_id).eq("sha256", upload.sha256).neq("id", upload.id)
@@ -99,7 +106,17 @@ export async function getUpload(db: Db, orgId: string, uploadId: string): Promis
 
 export type CreateUploadResult = { ok: true; uploadId: string } | { ok: false; message: string };
 
-export async function createUpload(db: Db, membership: Membership, file: { name: string; bytes: Uint8Array }, storeId: string | null): Promise<CreateUploadResult> {
+/** The file's SHA-256, from the exact bytes the server received. */
+export function fileFingerprint(bytes: Uint8Array): string {
+  return createHash("sha256").update(bytes).digest("hex");
+}
+
+/**
+ * @param db       the signed-in user's client (everything else)
+ * @param trusted  the service-role client, used ONLY to record the fingerprint
+ *                 (public.record_upload_fingerprint, write-once, new uploads only)
+ */
+export async function createUpload(db: Db, trusted: Db, membership: Membership, file: { name: string; bytes: Uint8Array }, storeId: string | null): Promise<CreateUploadResult> {
   const read = await readSpreadsheet(file.name, file.bytes);
   if (!read.ok) return read;
 
@@ -110,7 +127,6 @@ export async function createUpload(db: Db, membership: Membership, file: { name:
       original_file_name: file.name.slice(0, 255) || "upload",
       file_format: read.format,
       file_size_bytes: file.bytes.length,
-      sha256: createHash("sha256").update(file.bytes).digest("hex"),
     })
     .select("id, storage_path")
     .single<{ id: string; storage_path: string }>();
@@ -123,6 +139,13 @@ export async function createUpload(db: Db, membership: Membership, file: { name:
   if (stored.error) {
     await markFailed(db, upload.id, "The file could not be stored.");
     return { ok: false, message: "The file could not be stored. Please try again." };
+  }
+
+  const fingerprint = await trusted.rpc("record_upload_fingerprint", { p_upload_id: upload.id, p_sha256: fileFingerprint(file.bytes) });
+  if (fingerprint.error) {
+    await markFailed(db, upload.id, "The file could not be saved.");
+    await deleteOriginalFile(db, upload.id, upload.storage_path);
+    return { ok: false, message: "The upload could not be saved. Please try again." };
   }
 
   const staged = read.rows

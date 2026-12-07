@@ -1,6 +1,8 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { beforeAll, describe, expect, it } from "vitest";
+import type { Membership } from "@/lib/auth/dal";
 import { purgeExpiredUploadFiles } from "@/server/import/retention";
+import { createUpload, fileFingerprint, findEarlierCopies } from "@/server/import/service";
 import { adminClient, createUser, must, mustSucceed, RUN, type TestUser } from "./support";
 
 /**
@@ -42,7 +44,7 @@ async function stageUpload(user: TestUser, storeId: string | null, values: Stage
   const upload = await must(
     user.client.from("performance_uploads").insert({
       organization_id: orgA, store_id: storeId, original_file_name: `results-${RUN}.csv`,
-      file_format: "csv", file_size_bytes: 64, sha256: "0".repeat(64),
+      file_format: "csv", file_size_bytes: 64,
     }).select("id, storage_path").single<{ id: string; storage_path: string }>(),
     "insert upload",
   );
@@ -312,5 +314,87 @@ describe("original files", () => {
 
     const audit = await must(admin.from("audit_log").select("details").eq("entity_id", expired.id).eq("action", "upload.file_deleted"), "audit");
     expect(audit[0]?.details).toMatchObject({ reason: "retention" });
+  });
+});
+
+describe("direct result writes need the employee, not just the store (PR #6 review)", () => {
+  const result = (employee: string, store: string, actual: number, periodStart = "2026-07-01", periodEnd = "2026-07-31") => ({
+    organization_id: orgA, employee_id: employee, store_id: store, metric_id: kpiId, period_start: periodStart, period_end: periodEnd, actual_value: actual,
+  });
+
+  it("a manager can't write a result for another store's employee through the API", async () => {
+    const forged = await m1.client.from("performance_records").insert(result(e2, storeS1, 99));
+    expect(forged.error?.code).toBe("42501");
+    const elsewhere = await m1.client.from("performance_records").insert(result(e2, storeS2, 99));
+    expect(elsewhere.error?.code).toBe("42501");
+    const reverse = await m2.client.from("performance_records").insert(result(e1, storeS2, 99));
+    expect(reverse.error?.code).toBe("42501");
+    const none = await must(adminClient().from("performance_records").select("id").eq("organization_id", orgA).eq("actual_value", 99), "none written");
+    expect(none).toEqual([]);
+  });
+
+  it("nor change one, even when it was recorded at their own store", async () => {
+    const cross = await must(adminClient().from("performance_records").insert(result(e2, storeS1, 5, "2026-06-01", "2026-06-30")).select("id").single(), "history");
+    const changed = await must(m1.client.from("performance_records").update({ actual_value: 999 }).eq("id", cross.id).select("id"), "m1 update");
+    expect(changed).toEqual([]);
+    const byM2 = await must(m2.client.from("performance_records").update({ actual_value: 999 }).eq("id", cross.id).select("id"), "m2 update");
+    expect(byM2).toEqual([]);
+    const byOwner = await must(ownerA.client.from("performance_records").update({ actual_value: 6 }).eq("id", cross.id).select("actual_value"), "owner update");
+    expect(byOwner).toEqual([{ actual_value: 6 }]);
+  });
+
+  it("authorized writes still work: managers for their own employees, owners for anyone", async () => {
+    const own = await must(m1.client.from("performance_records").insert(result(e1, storeS1, 7)).select("id").single(), "m1 own insert");
+    const updated = await must(m1.client.from("performance_records").update({ actual_value: 8 }).eq("id", own.id).select("actual_value"), "m1 own update");
+    expect(updated).toEqual([{ actual_value: 8 }]);
+    await mustSucceed(m2.client.from("performance_records").insert(result(e2, storeS2, 7)), "m2 own insert");
+    await mustSucceed(ownerA.client.from("performance_records").insert(result(e2, storeS1, 3, "2026-05-01", "2026-05-31")), "owner insert");
+    // The employee still sees their own results and still can't write any.
+    const seen = await must(employeeUser.client.from("performance_records").select("id").eq("id", own.id), "employee read");
+    expect(seen).toHaveLength(1);
+    expect((await employeeUser.client.from("performance_records").insert(result(e1, storeS1, 1, "2026-04-01", "2026-04-30"))).error?.code).toBe("42501");
+  });
+});
+
+describe("upload fingerprints come only from the server (PR #6 review)", () => {
+  const membership = () => ({ memberId: "", role: "manager", organization: { id: orgA, name: "", slug: "" } }) as Membership;
+  const csv = (marker: string) => new TextEncoder().encode(`Name,New lines\nFictional ${marker} ${RUN},1\n`);
+
+  it("a client can't supply, add or record a fingerprint itself", async () => {
+    const forged = await m1.client.from("performance_uploads").insert({
+      organization_id: orgA, store_id: storeS1, original_file_name: "forged.csv", file_format: "csv", file_size_bytes: 10, sha256: "a".repeat(64),
+    });
+    expect(forged.error?.code).toBe("42501");
+    const direct = await must(m1.client.from("performance_uploads").insert({
+      organization_id: orgA, store_id: storeS1, original_file_name: "direct.csv", file_format: "csv", file_size_bytes: 10,
+    }).select("id, organization_id, sha256").single(), "direct insert");
+    expect(direct.sha256).toBeNull();
+    expect((await m1.client.from("performance_uploads").update({ sha256: "a".repeat(64) }).eq("id", direct.id)).error).not.toBeNull();
+    expect((await m1.client.rpc("record_upload_fingerprint", { p_upload_id: direct.id, p_sha256: "a".repeat(64) })).error).not.toBeNull();
+    // An upload without a server fingerprint is never "the same file" as another.
+    expect(await findEarlierCopies(m1.client, direct)).toEqual([]);
+  });
+
+  it("the upload workflow fingerprints the bytes it received, and finds a real duplicate", async () => {
+    const bytes = csv("duplicate");
+    const first = await createUpload(m1.client, adminClient(), membership(), { name: "november.csv", bytes }, storeS1);
+    const second = await createUpload(m1.client, adminClient(), membership(), { name: "november-copy.csv", bytes }, storeS1);
+    const other = await createUpload(m1.client, adminClient(), membership(), { name: "december.csv", bytes: csv("different") }, storeS1);
+    if (!first.ok || !second.ok || !other.ok) throw new Error("uploads failed");
+    const rows = await must(m1.client.from("performance_uploads").select("id, organization_id, sha256").in("id", [first.uploadId, second.uploadId, other.uploadId]), "uploads");
+    const byId = new Map(rows.map((r) => [r.id, r]));
+    expect(byId.get(first.uploadId)?.sha256).toBe(fileFingerprint(bytes));
+    expect(byId.get(second.uploadId)?.sha256).toBe(fileFingerprint(bytes));
+    expect(byId.get(other.uploadId)?.sha256).not.toBe(fileFingerprint(bytes));
+
+    const copies = await findEarlierCopies(m1.client, byId.get(second.uploadId)!);
+    expect(copies.map((c) => c.id)).toEqual([first.uploadId]);
+    expect(await findEarlierCopies(m1.client, byId.get(other.uploadId)!)).toEqual([]);
+    // Another store's manager isn't told about it.
+    expect(await findEarlierCopies(m2.client, byId.get(second.uploadId)!)).toEqual([]);
+
+    // Recorded once; the server itself can't overwrite it.
+    const again = await adminClient().rpc("record_upload_fingerprint", { p_upload_id: first.uploadId, p_sha256: "b".repeat(64) });
+    expect(again.error).not.toBeNull();
   });
 });
