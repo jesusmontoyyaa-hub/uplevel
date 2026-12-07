@@ -13,9 +13,10 @@ coaching priorities**.
 - **Pure and deterministic.** No database, network, clock, randomness,
   environment variables or UI. The same input always gives the same output. A
   guard test (`tests/unit/privacy-guards.test.ts`) fails if that ever changes.
-- **Business logic only.** Milestone 3 doesn't connect it to stored data or
-  show it on dashboards. A later milestone loads data (as the signed-in user,
-  so the existing security rules apply) and calls the engine.
+- **Business logic only.** The engine never loads data itself. Since
+  Milestone 6 the dashboards load results as the signed-in user (so the
+  existing security rules apply) and pass them to the engine through
+  `src/lib/dashboard` (ADR 0012).
 - **Industry-neutral.** KPIs are configuration (key, name, value type,
   direction, thresholds). The tests include a fictional automotive dealership
   with no code changes.
@@ -185,7 +186,8 @@ Each priority includes:
 - **No currency symbol** until a business currency is configured.
 - **JavaScript numbers** are exact to about 15–16 significant digits. That's
   far beyond any realistic KPI, but the engine isn't a financial ledger.
-- **Not connected to stored data or dashboards yet** (a later milestone).
+- **Dashboards call it once per employee, store and period** (Milestone 6,
+  ADR 0012). Combining periods or stores is still not done.
 - **The engine measures, it doesn't diagnose.** Priorities show where the
   largest measurable gaps are. They don't say why, and they shouldn't be used
   on their own for performance or disciplinary decisions (PROJECT_BRIEF).

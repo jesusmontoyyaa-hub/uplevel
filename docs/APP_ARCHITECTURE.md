@@ -205,10 +205,10 @@ Security testing is part of every milestone, not a phase at the end.
 
 1. Secure foundation: scaffold, schema migrations, RLS, security tests, CI. (done)
 2. Authentication, onboarding, invitations, organization switcher, app shell. (done)
-3. KPI analysis engine (pure, fully unit-tested functions; see docs/KPI_ENGINE.md).
-4. Settings: stores, roster, KPIs, goals, thresholds, store assignments.
-5. Spreadsheet upload, mapping, validation, preview, import, file retention job.
-6. Manager and employee dashboards.
+3. KPI analysis engine (pure, fully unit-tested functions; see docs/KPI_ENGINE.md). (done)
+4. Settings: stores, roster, KPIs, goals, thresholds, store assignments. (done)
+5. Spreadsheet upload, mapping, validation, preview, import, file retention job. (done)
+6. Manager and employee dashboards (ADR 0012). (done once merged)
 7. AI text coaching (private transcripts, server-written results).
 8. Coaching history and performance comparisons.
 9. Hardening and first hosted environment (staging, then production).

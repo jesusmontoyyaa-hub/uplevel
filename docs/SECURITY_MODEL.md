@@ -160,6 +160,26 @@ Resetting a password signs out every other device. See
   before/after values. They store settings only, never coaching content or
   credentials, and only owners and admins can read the log.
 
+## Dashboards (Milestone 6)
+
+- **Read as the signed-in user only.** Dashboard loaders
+  (`src/server/dashboard`) use the user's own Supabase client, never the admin
+  client, so RLS decides every row: managers see results at their assigned
+  stores, owners and admins see the business, employees see only their own.
+- **Filters only narrow.** Period, store and market come from the URL, are
+  checked against what the user can already see, and are ignored otherwise.
+  The market filter is for owners and admins only.
+- **Hidden people stay hidden.** A profile the user can't see returns "not
+  found". Results at your store for someone whose roster entry you can't see
+  show as "Not on your roster", without a link.
+- **No rankings or coworker data for employees.** The employee page loads only
+  the signed-in employee's own records; manager pages redirect them back.
+- **Coaching:** profiles show the summary columns only; transcripts are never
+  read (privacy guard test).
+- **Tests:** `tests/integration/dashboards.test.ts` (real local Supabase API)
+  and `tests/e2e/dashboards.spec.ts` (browser, including another store's
+  profile by address and phone layouts).
+
 ## Secrets
 
 - `NEXT_PUBLIC_*` variables reach the browser. Only the Supabase URL and the
