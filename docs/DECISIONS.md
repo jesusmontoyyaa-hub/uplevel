@@ -57,6 +57,8 @@ Approved by the product owner on 2026-12-06. See [adr/0011](adr/0011-spreadsheet
 | 16 | **Targets:** the file's target if present, otherwise the goal effective for the reporting period. The preview shows the source, and the target is saved with the result. | `validateRows()` with `resolveTarget()`; plan `target_source` |
 | 17 | **Retention:** a tested job deletes expired original files and erases staged raw cells, keeping results and history. Scheduling it is Milestone 9; managers can delete files earlier. | `purgeExpiredUploadFiles()`, `/api/jobs/purge-upload-files` (`JOBS_SECRET`), `mark_upload_file_deleted()` |
 | 18 | **Limits:** 10 MB per file, 5,000 data rows, 200 columns, one worksheet per Excel file, checked on the server from the file's real contents. | `src/lib/import/limits.ts`, upload route, `upload_rows` checks |
+| 19 | **Result writes need the employee too** (PR #6 review): adding or changing a result requires managing both its store and its employee; owners and admins keep full access. | RLS `performance_records_insert` / `_update` (migration `20261207000100`); tests `014_result_writes_and_fingerprints`, API tests |
+| 20 | **Duplicate files are flagged, not blocked**, using only server-computed SHA-256 fingerprints (app users can't write them). | `record_upload_fingerprint()` (service role only, write-once), `findEarlierCopies()`; tests `014_result_writes_and_fingerprints`, API and browser tests |
 
 Details:
 

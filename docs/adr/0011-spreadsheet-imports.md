@@ -81,8 +81,12 @@ data and save results.
   duplicates.
 
 ### Same file uploaded again
-Each upload stores the file's SHA-256 fingerprint, computed on the server.
-When the same file (same fingerprint, any name) was uploaded before in the
+Each upload stores the file's SHA-256 fingerprint. Only the server writes it:
+the upload route hashes the exact bytes it received and records the value
+with the service role through `record_upload_fingerprint()` (app users have no
+privilege on the column; the function is write-once and only works on a new
+upload; a trigger refuses any later change). Uploads created any other way
+have no fingerprint and are never matched. When the same file (same fingerprint, any name) was uploaded before in the
 business, the mapping and preview pages show a **warning** naming the earlier
 upload (imported, or still waiting to be imported) with a link to it. It is
 not a block: re-importing the same file is legitimate (for example after
@@ -90,6 +94,16 @@ editing results), and an unchanged re-import only marks results as
 *unchanged*; replacements still need confirmation. Earlier uploads are found
 under the caller's own row-level security, so a manager is only told about
 uploads they can see; failed and cancelled uploads are ignored.
+
+### Direct result writes
+The Milestone 1 policies on `performance_records` only checked the result's
+store, so a manager could write a result for another store's employee
+directly through the API. Since the PR #6 review (migration
+`20261207000100`), INSERT and UPDATE both require `can_manage_store` **and**
+`can_manage_employee` (owner/admin, or manager of the employee's home store),
+the same rule `import_upload()` applies. A side effect: after an employee
+moves store, results recorded at the old store can be corrected by an owner or
+admin, not by either store's manager. DELETE is unchanged (store-based).
 
 ### Importing (database)
 - `upload_import_plan()` (security invoker) lists each result as *add*,

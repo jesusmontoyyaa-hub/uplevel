@@ -37,7 +37,7 @@ crosses that line:
 | Members and profiles | all | self and their employees | self |
 | Spreadsheet uploads and staged rows | all | their own uploads, or uploads for their stores | none |
 | Uploaded files (storage) | all | same as uploads | none |
-| Performance records | all | assigned stores | self |
+| Performance records | all | read: assigned stores; add/change: results at an assigned store for an employee whose home store they manage | self (read only) |
 | Coaching session summaries | all | their employees | self |
 | **Coaching transcripts** | **only if the employee shared that session with them** | **only if shared with them** | self |
 | Invitations | all | ones they sent | none |
@@ -101,6 +101,18 @@ See [adr/0011](adr/0011-spreadsheet-imports.md). In short:
   that the counts the manager confirmed still hold. Any
   failure writes nothing. Composite foreign keys keep every row inside the
   business.
+- **Direct result writes (PR #6 review):** adding or changing a result
+  through the API needs both the result's store (`can_manage_store`) and its
+  employee (`can_manage_employee`), for INSERT and UPDATE alike. A manager
+  can't attribute a result to another store's employee, or change one
+  recorded at their store for an employee who isn't theirs. Owners and admins
+  keep full access; employees still can't write results.
+- **Trustworthy fingerprints (PR #6 review):** app users can't write
+  `performance_uploads.sha256`. The upload route computes it from the bytes
+  it received and records it once with the service role
+  (`record_upload_fingerprint()`, write-once, new uploads only; a trigger
+  refuses any later change). Uploads created directly through the API have no
+  fingerprint and never trigger "same file" warnings.
 - **No silent overwrites:** replacements need explicit confirmation, previous
   values go to `performance_record_history` (same store-based visibility as
   results; employees can't read it), and imports are audited.
@@ -155,7 +167,9 @@ Resetting a password signs out every other device. See
   that looks like a secret is marked public.
 - `SUPABASE_SECRET_KEY` (bypasses RLS), `JOBS_SECRET` and `OPENAI_API_KEY` are server-only.
   The admin client is used only where a guard test allows it: rate limits, the
-  invitation preview and the retention job route.
+  invitation preview, the retention job route, and the upload route (only to
+  record the SHA-256 fingerprint of the bytes it received, through
+  `record_upload_fingerprint()`, which only the service role may run).
   They live in `src/lib/env/server.ts` and `src/lib/supabase/admin.ts`, which
   import `server-only`, so importing them into browser code breaks the build.
 - `.env*` files are git-ignored. Only `.env.example` (no values) is committed.
