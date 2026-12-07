@@ -218,7 +218,7 @@ test("dashboards show each role exactly the results it may see", async ({ browse
   const employeePage = await freshPage(browser);
   await login(employeePage, people.employee.email);
   await expect(employeePage).toHaveURL(new RegExp(`/${slug}/me`));
-  const results = employeePage.getByTestId("result-row");
+  const results = employeePage.getByTestId("kpi-row");
   await expect(results).toHaveCount(1);
   await expect(results).toContainText("Accessory attach rate");
   await expect(results).toContainText("31%");
