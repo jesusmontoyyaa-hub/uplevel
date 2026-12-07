@@ -8,8 +8,8 @@ select plan(77);
 
 -- A fictional multi-store upload by Maya ----------------------------------------------------------
 select tests.login('maya');
-insert into public.performance_uploads (organization_id, original_file_name, file_format, file_size_bytes, sha256)
-values (tests.org('northwind'), 'november-team.xlsx', 'xlsx', 2048, repeat('d', 64))
+insert into public.performance_uploads (organization_id, original_file_name, file_format, file_size_bytes)
+values (tests.org('northwind'), 'november-team.xlsx', 'xlsx', 2048)
 returning id as up \gset
 
 select lives_ok(format($$insert into public.upload_rows (organization_id, upload_id, row_number, raw) values
@@ -182,8 +182,8 @@ select ok(exists (select 1 from public.audit_log where action = 'upload.imported
 
 -- Direct status changes -----------------------------------------------------------------------------
 select tests.login('maya');
-insert into public.performance_uploads (organization_id, store_id, original_file_name, file_format, file_size_bytes, sha256)
-values (tests.org('northwind'), tests.store('Downtown'), 'bad.csv', 'csv', 10, repeat('e', 64)) returning id as up2 \gset
+insert into public.performance_uploads (organization_id, store_id, original_file_name, file_format, file_size_bytes)
+values (tests.org('northwind'), tests.store('Downtown'), 'bad.csv', 'csv', 10) returning id as up2 \gset
 select throws_ok(format($$update public.performance_uploads set status = 'imported' where id = %L$$, :'up2'), 'UPI01', null,
   'the app cannot mark an upload imported without importing it');
 select lives_ok(format($$update public.performance_uploads set status = 'failed', error_message = 'Not a spreadsheet' where id = %L$$, :'up2'),
@@ -197,8 +197,8 @@ select throws_ok(format($$delete from public.performance_uploads where id = %L$$
 
 -- Bad rows are refused at import even if the server marked them valid ----------------------------------
 select tests.login('maya');
-insert into public.performance_uploads (organization_id, store_id, original_file_name, file_format, file_size_bytes, sha256)
-values (tests.org('northwind'), tests.store('Downtown'), 'dupes.csv', 'csv', 10, repeat('f', 64)) returning id as up3 \gset
+insert into public.performance_uploads (organization_id, store_id, original_file_name, file_format, file_size_bytes)
+values (tests.org('northwind'), tests.store('Downtown'), 'dupes.csv', 'csv', 10) returning id as up3 \gset
 insert into public.upload_rows (organization_id, upload_id, row_number, raw)
 select tests.org('northwind'), :'up3', n, '[]' from generate_series(2, 3) n;
 update public.performance_uploads set status = 'parsed' where id = :'up3';
@@ -249,8 +249,8 @@ $$;
 grant execute on all functions in schema pg_temp to authenticated;
 
 select tests.login('maya');
-insert into public.performance_uploads (organization_id, store_id, original_file_name, file_format, file_size_bytes, sha256)
-values (tests.org('northwind'), tests.store('Downtown'), 'forged.csv', 'csv', 10, repeat('a', 64)) returning id as up4 \gset
+insert into public.performance_uploads (organization_id, store_id, original_file_name, file_format, file_size_bytes)
+values (tests.org('northwind'), tests.store('Downtown'), 'forged.csv', 'csv', 10) returning id as up4 \gset
 insert into public.upload_rows (organization_id, upload_id, row_number, raw)
 select tests.org('northwind'), :'up4', n, '[]' from generate_series(2, 3) n;
 update public.performance_uploads set status = 'parsed' where id = :'up4';
@@ -304,8 +304,8 @@ select lives_ok(format('select public.import_upload(%L, 2, 0)', :'up4'), 'target
 select is((select count(*)::int from public.performance_records where upload_id = :'up4'), 2, 'both results were written');
 
 select tests.login('adam');
-insert into public.performance_uploads (organization_id, store_id, original_file_name, file_format, file_size_bytes, sha256)
-values (tests.org('northwind'), tests.store('Downtown'), 'downtown-only.csv', 'csv', 10, repeat('b', 64)) returning id as up5 \gset
+insert into public.performance_uploads (organization_id, store_id, original_file_name, file_format, file_size_bytes)
+values (tests.org('northwind'), tests.store('Downtown'), 'downtown-only.csv', 'csv', 10) returning id as up5 \gset
 insert into public.upload_rows (organization_id, upload_id, row_number, raw) values (tests.org('northwind'), :'up5', 2, '[]');
 update public.performance_uploads set status = 'parsed' where id = :'up5';
 select pg_temp.stage(:'up5', jsonb_build_array(pg_temp.val(2, tests.employee('Erin'), tests.store('Riverside'),
