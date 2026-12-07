@@ -84,15 +84,21 @@ See [adr/0011](adr/0011-spreadsheet-imports.md). In short:
 - **Untrusted files:** the real type comes from the file's bytes, not its name.
   `.xls`, password-protected and macro workbooks are refused. ZIP bombs are
   stopped by checking the archive's table of contents and inflating each part
-  with a hard size cap before ExcelJS reads it. Formulas are never run.
+  with a hard size cap (and checksum) before ExcelJS reads it. Only plain,
+  consistent archives are accepted (one end record ending the file, no extra,
+  hidden, renamed, duplicate or overlapping parts), so ExcelJS's ZIP reader
+  cannot be shown different parts from the ones checked. Formulas are never
+  run.
 - **Size limits on the server:** one upload Route Handler accepts at most
   10 MB + 64 KB and reads the body through a capped stream (Server Actions
   keep their 1 MB limit). Same-origin requests only; 30 uploads per user per
   hour. 5,000 rows, 200 columns, one data worksheet.
 - **The browser never decides what is imported.** The import is one database
   function, `import_upload()`, that re-checks the upload's access, every
-  row's store (`can_manage_store`), employees, KPIs, periods, values and
-  duplicates, and that the counts the manager confirmed still hold. Any
+  row's store (`can_manage_store`, and the upload's own store), every row's
+  employee (in the business and `can_manage_employee`), KPIs, periods, values,
+  targets (against the file or the goal for the period) and duplicates, and
+  that the counts the manager confirmed still hold. Any
   failure writes nothing. Composite foreign keys keep every row inside the
   business.
 - **No silent overwrites:** replacements need explicit confirmation, previous

@@ -23,7 +23,24 @@ outside the app, so every byte is untrusted.
   (`src/lib/import/file-type.ts`, `src/server/import/read-file.ts`): the
   archive's table of contents is checked (no ZIP64, no encryption, at most
   2,000 parts, at most 40 MB uncompressed, no `vbaProject.bin`), then every
-  part is inflated with a hard output cap equal to its declared size.
+  part is inflated with a hard output cap equal to its declared size and its
+  checksum (CRC-32) is verified.
+- **Only plain, consistent archives** (PR #6 review). ExcelJS unpacks with
+  JSZip, which is forgiving: it shifts offsets when bytes are added before or
+  inside the archive, reads table-of-contents entries past the declared count,
+  takes each part's name from its *local* header, lets an extra field rename a
+  part, rewrites names such as `xl/./x` or `a/../b`, and lets a later part with
+  the same name replace an earlier one. Each of those would let a file show our
+  checks one set of parts and ExcelJS another (for example, a hidden part that
+  skips the size cap). So `inspectZip` requires exactly one end record that
+  ends the file, one disk, a table of contents that ends exactly at that
+  record and is fully consumed by the declared count, local headers whose
+  name and method match the table of contents byte for byte, plain relative
+  part names (no `.`, `..`, empty folders, leading `/`, backslashes or control
+  characters, valid UTF-8), no duplicate names (ignoring letter case), no
+  ZIP64, Unicode-path or Unicode-comment extra fields, no encryption flags
+  (`0x1`, `0x40`, `0x2000`), and parts that never overlap and sit before the
+  table of contents. Anything else is refused as damaged.
 - **Formulas are never run.** Only the value Excel saved with the formula is
   read. Hyperlinks, rich text and dates become plain text.
 - **Limits** are enforced on the server: 10 MB per file, 5,000 data rows,
@@ -63,6 +80,17 @@ data and save results.
   negative numbers, ambiguous percentages, missing targets, disabled KPIs and
   duplicates.
 
+### Same file uploaded again
+Each upload stores the file's SHA-256 fingerprint, computed on the server.
+When the same file (same fingerprint, any name) was uploaded before in the
+business, the mapping and preview pages show a **warning** naming the earlier
+upload (imported, or still waiting to be imported) with a link to it. It is
+not a block: re-importing the same file is legitimate (for example after
+editing results), and an unchanged re-import only marks results as
+*unchanged*; replacements still need confirmation. Earlier uploads are found
+under the caller's own row-level security, so a manager is only told about
+uploads they can see; failed and cancelled uploads are ignored.
+
 ### Importing (database)
 - `upload_import_plan()` (security invoker) lists each result as *add*,
   *replace* or *unchanged* against existing records the caller can see.
@@ -71,6 +99,16 @@ data and save results.
   (`can_manage_store`, so a forged row stops the whole import), employees,
   active KPIs, periods and values (`UPI07`), duplicates (`UPI05`), and that the
   added and replaced counts still match what the manager confirmed (`UPI02`).
+  It does not trust the rows saved by `save_upload_rows()` (PR #6 review):
+  each row's employee must belong to the business and be one the caller may
+  manage (`can_manage_employee`: an admin, or the manager of the employee's
+  home store; else `42501`), each row's store must be the upload's store when
+  the upload was for one store, the actual value must be present, and the
+  target must agree with its source: a `file` target must be present, `none`
+  means no target and no goal for the period, and a goal target must equal
+  what `app.goal_target()` resolves today (employee, then store, then
+  business goal, with the same coverage rules as the KPI engine). Otherwise
+  `UPI07`, and the manager is asked to check the rows again.
   Only then does it write. Composite foreign keys keep employees, stores and
   KPIs inside the business. A failure changes nothing.
 - Replaced values are copied to `performance_record_history` by a trigger
