@@ -31,8 +31,8 @@ select throws_ok($$
 $$, '42501', null, 'Eli cannot add results');
 select is(tests.affected($$update public.employees set full_name = 'Changed' where id = tests.employee('Eli')$$), 0,
   'Eli cannot edit roster data');
-select throws_ok($$insert into public.performance_uploads (organization_id, original_file_name, file_format, file_size_bytes, sha256)
-  values (tests.org('northwind'), 'x.csv', 'csv', 10, repeat('f', 64))$$, '42501', null,
+select throws_ok($$insert into public.performance_uploads (organization_id, original_file_name, file_format, file_size_bytes)
+  values (tests.org('northwind'), 'x.csv', 'csv', 10)$$, '42501', null,
   'employees cannot upload spreadsheets');
 select is(tests.affected($$update public.profiles set full_name = 'Eli E.' where id = tests.uid('eli')$$), 1,
   'Eli can update his own display name');

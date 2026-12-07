@@ -2,12 +2,12 @@ import { describe, expect, it } from "vitest";
 import { isPublicPath, isSignedOutOnlyPath } from "@/lib/auth/public-paths";
 
 describe("which pages need sign-in", () => {
-  it.each(["/", "/login", "/register", "/forgot-password", "/check-email", "/auth/confirm", "/invite/abc"])(
+  it.each(["/", "/login", "/register", "/forgot-password", "/check-email", "/auth/confirm", "/invite/abc", "/api/jobs/purge-upload-files"])(
     "%s is public",
     (path) => expect(isPublicPath(path)).toBe(true),
   );
 
-  it.each(["/organizations", "/onboarding", "/reset-password", "/northwind-wireless/manage", "/northwind-wireless/me", "/loginx", "/invite"])(
+  it.each(["/organizations", "/onboarding", "/reset-password", "/northwind-wireless/manage", "/northwind-wireless/me", "/loginx", "/invite", "/api", "/api/other"])(
     "%s requires sign-in",
     (path) => expect(isPublicPath(path)).toBe(false),
   );

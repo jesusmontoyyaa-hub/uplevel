@@ -52,6 +52,8 @@ Mailpit at http://127.0.0.1:54324. Nothing is really sent.
 To try the app: open http://127.0.0.1:3000, choose **Register your business**,
 confirm the email in Mailpit, then create your business. Invite more fictional
 people from **Team** and open their invitation emails in Mailpit.
+To try imports, add KPIs (Settings) and roster employees, then use **Uploads**
+with a fictional CSV or `.xlsx` file.
 
 Never point a local `.env.local` at a production project, and never commit it.
 
@@ -80,6 +82,8 @@ deploys, and neither run touches a hosted Supabase project.
 src/app/                  Next.js routes (placeholder home page for now)
 src/lib/kpi/              KPI Analysis Engine (pure, deterministic; see docs/KPI_ENGINE.md)
 src/lib/settings/         business settings: maps database rows to the KPI engine, form rules, goal history helpers
+src/lib/import/           spreadsheet rules (pure): file checks, mapping suggestions, matching, validation
+src/server/import/        reading files, staging rows, import plan, retention job (server-only)
 src/lib/env/              validated environment variables
 src/lib/supabase/         Supabase clients: server (as the user), admin (server-only), session cookie options
 supabase/migrations/      database schema, security helpers, RLS, secure functions, storage

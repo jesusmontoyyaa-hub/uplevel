@@ -35,8 +35,8 @@ select lives_ok($$
   insert into public.goals (organization_id, metric_id, scope, store_id, target_value, effective_from)
   values (tests.org('northwind'), '50000000-0000-0000-0000-000000000003', 'store', tests.store('Downtown'), 25, '2026-01-01')
 $$, 'Maya can set a Downtown goal');
-select lives_ok($$insert into public.performance_uploads (organization_id, store_id, original_file_name, file_format, file_size_bytes, sha256)
-  values (tests.org('northwind'), null, 'multi-store.csv', 'csv', 100, repeat('d', 64))$$,
+select lives_ok($$insert into public.performance_uploads (organization_id, store_id, original_file_name, file_format, file_size_bytes)
+  values (tests.org('northwind'), null, 'multi-store.csv', 'csv', 100)$$,
   'Maya can upload a multi-store file (each row is still checked)');
 
 -- ...but not outside them
@@ -61,8 +61,8 @@ select throws_ok($$
   insert into public.goals (organization_id, metric_id, scope, target_value, effective_from)
   values (tests.org('northwind'), '50000000-0000-0000-0000-000000000003', 'organization', 25, '2026-01-01')
 $$, '42501', null, 'Maya cannot set organization-wide goals');
-select throws_ok($$insert into public.performance_uploads (organization_id, store_id, original_file_name, file_format, file_size_bytes, sha256)
-  values (tests.org('northwind'), tests.store('Riverside'), 'x.csv', 'csv', 100, repeat('e', 64))$$,
+select throws_ok($$insert into public.performance_uploads (organization_id, store_id, original_file_name, file_format, file_size_bytes)
+  values (tests.org('northwind'), tests.store('Riverside'), 'x.csv', 'csv', 100)$$,
   '42501', null, 'Maya cannot upload a file for Riverside');
 select throws_ok($$insert into public.stores (organization_id, name) values (tests.org('northwind'), 'New Store')$$,
   '42501', null, 'managers cannot create stores');

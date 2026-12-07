@@ -43,3 +43,27 @@ Details:
 - **Targets** must be finite numbers, and negative only when the KPI allows negative values.
 - **Priority weight** (above 0, at most 10, default 1) multiplies a KPI's shortfall when the KPI engine ranks coaching priorities.
 - **Audit log:** business information, markets, stores, KPIs and goals record who changed what, with before and after values. Only owners and admins can read it.
+
+## Milestone 5 decisions (spreadsheet imports)
+
+Approved by the product owner on 2026-12-06. See [adr/0011](adr/0011-spreadsheet-imports.md).
+
+| # | Decision | Where it is enforced |
+|---|----------|----------------------|
+| 12 | **File types:** Excel `.xlsx` (ExcelJS) and `.csv` (Papa Parse) only. Legacy `.xls` is not supported. Only official packages from the npm registry. Formulas are never run. | `src/lib/import/file-type.ts`, `src/server/import/read-file.ts`; unit tests `tests/unit/import` |
+| 13 | **Unknown employees are never created** from a file. A manager links each one to an existing roster employee, or skips their rows; until then they are errors. | `validateRows()` (`unknown_employee`, `ambiguous_employee`), `employeeLinks` in the mapping; `import_upload()` (`UPI07`) |
+| 14 | **Matching:** employee code, then email, then normalized exact name. Similar names are only suggestions that a manager must confirm. | `EmployeeMatcher` in `src/lib/import/match.ts` |
+| 15 | **Re-imports:** the preview lists exactly which results will be added, replaced or left unchanged. Replacing needs explicit confirmation, previous values are kept in `performance_record_history`, and imports are audited. Nothing is overwritten silently. | `upload_import_plan()`, `import_upload()` (`UPI02`), history trigger; tests `013_spreadsheet_imports` |
+| 16 | **Targets:** the file's target if present, otherwise the goal effective for the reporting period. The preview shows the source, and the target is saved with the result. | `validateRows()` with `resolveTarget()`; plan `target_source` |
+| 17 | **Retention:** a tested job deletes expired original files and erases staged raw cells, keeping results and history. Scheduling it is Milestone 9; managers can delete files earlier. | `purgeExpiredUploadFiles()`, `/api/jobs/purge-upload-files` (`JOBS_SECRET`), `mark_upload_file_deleted()` |
+| 18 | **Limits:** 10 MB per file, 5,000 data rows, 200 columns, one worksheet per Excel file, checked on the server from the file's real contents. | `src/lib/import/limits.ts`, upload route, `upload_rows` checks |
+| 19 | **Result writes need the employee too** (PR #6 review): adding or changing a result requires managing both its store and its employee; owners and admins keep full access. | RLS `performance_records_insert` / `_update` (migration `20261207000100`); tests `014_result_writes_and_fingerprints`, API tests |
+| 20 | **Duplicate files are flagged, not blocked**, using only server-computed SHA-256 fingerprints (app users can't write them). | `record_upload_fingerprint()` (service role only, write-once), `findEarlierCopies()`; tests `014_result_writes_and_fingerprints`, API and browser tests |
+
+Details:
+
+- **Imports are all or nothing.** If any row fails the final checks (store access, employee, KPI, period, values, duplicates), nothing is written.
+- **Errors are never skipped silently:** when a file has errors, the manager must tick "import the valid rows and skip the rest". Skipped rows and their reasons stay visible on the upload.
+- **Every row's store is checked at import time,** including in files covering several stores.
+- **Mapping templates** remember column choices for files with the same column names; they also remember how percentage columns are written. They never store employee links or a fixed reporting period, which belong to one file.
+

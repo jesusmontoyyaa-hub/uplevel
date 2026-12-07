@@ -18,6 +18,8 @@ export const RATE_LIMITS = {
   inviteAcceptFailuresPerUser: { max: 10, windowSeconds: 60 * 60 },
   // Opening invitation links from one IP address (stops token guessing).
   invitePreviewsPerIp: { max: 60, windowSeconds: 15 * 60 },
+  // Spreadsheet uploads per user (each is read and checked on the server).
+  uploadsPerUser: { max: 30, windowSeconds: 60 * 60 },
 } as const;
 
 export type RateLimitRule = (typeof RATE_LIMITS)[keyof typeof RATE_LIMITS];

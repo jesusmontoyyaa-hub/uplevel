@@ -36,4 +36,11 @@ describe("environment validation", () => {
       parseServerEnv({ ...publicValues, SUPABASE_SECRET_KEY: publicValues.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY }),
     ).toThrow();
   });
+
+  it("treats an empty JOBS_SECRET as not configured and rejects a short one", () => {
+    const base = { ...publicValues, SUPABASE_SECRET_KEY: "sb_secret_fictional_local_key_0000000" };
+    expect(parseServerEnv({ ...base, JOBS_SECRET: "" }).JOBS_SECRET).toBeUndefined();
+    expect(() => parseServerEnv({ ...base, JOBS_SECRET: "too-short" })).toThrow(/32 characters/);
+    expect(parseServerEnv({ ...base, JOBS_SECRET: "f".repeat(32) }).JOBS_SECRET).toBe("f".repeat(32));
+  });
 });

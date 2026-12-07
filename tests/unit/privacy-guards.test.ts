@@ -67,6 +67,19 @@ describe("privacy guards", () => {
     }
   });
 
+  it("the spreadsheet import logic is pure: its own modules, the KPI engine and zod only", () => {
+    const importer = files.filter((f) => f.path.includes(`${join("src", "lib", "import")}${sep}`));
+    expect(importer.length).toBeGreaterThanOrEqual(9);
+    for (const f of importer) {
+      const imports = [
+        ...[...f.text.matchAll(/^\s*(?:import|export)[^;]*?from\s+["']([^"']+)["']/gm)].map((m) => m[1]),
+        ...[...f.text.matchAll(/^\s*import\s+["']([^"']+)["']/gm)].map((m) => m[1]),
+      ];
+      for (const specifier of imports) expect(specifier, `${f.path} imports ${specifier}`).toMatch(/^(\.\/|@\/lib\/kpi$|zod$)/);
+      expect(f.text, f.path).not.toMatch(IMPURE);
+    }
+  });
+
   it("the purity check catches every impure pattern it is meant to", () => {
     for (const sample of [
       "process.env.X", "Date.now()", "new Date()", "Math.random()", "fetch(url)",
@@ -78,7 +91,7 @@ describe("privacy guards", () => {
   });
 
   it("the admin client is only used where documented", () => {
-    const allowed = ["src/lib/supabase/admin.ts", "src/lib/security/rate-limit.ts", "src/app/invite/[token]/page.tsx"];
+    const allowed = ["src/lib/supabase/admin.ts", "src/lib/security/rate-limit.ts", "src/app/invite/[token]/page.tsx", "src/app/api/jobs/purge-upload-files/route.ts", "src/app/[orgSlug]/manage/uploads/submit/route.ts"];
     const offenders = files
       .filter((f) => f.text.includes("createSupabaseAdminClient"))
       .map((f) => f.path.replace(`${process.cwd()}/`, ""))

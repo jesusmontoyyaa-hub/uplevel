@@ -251,7 +251,7 @@ describe("spreadsheet file storage (real Storage API)", () => {
     const upload = await must(
       manager.client.from("performance_uploads").insert({
         organization_id: orgA, store_id: storeS1, original_file_name: "fictional.csv", file_format: "csv",
-        file_size_bytes: 20, sha256: "a".repeat(64),
+        file_size_bytes: 20,
       }).select("id, storage_path").single(),
       "upload row",
     );
@@ -286,7 +286,7 @@ describe("spreadsheet file storage (real Storage API)", () => {
     const upload = await must(
       manager.client.from("performance_uploads").insert({
         organization_id: orgA, store_id: storeS1, original_file_name: "huge.csv", file_format: "csv",
-        file_size_bytes: 10_485_760, sha256: "b".repeat(64),
+        file_size_bytes: 10_485_760,
       }).select("storage_path").single(),
       "upload row",
     );

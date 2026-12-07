@@ -17,6 +17,16 @@ const nextConfig: NextConfig = {
   // who is signed in, and per-user data must never be cached and shown to
   // someone else. Pages are rendered per request instead. See docs/adr/0007.
   poweredByHeader: false,
+  // The Excel reader uses Node.js streams; load it with Node's own require.
+  serverExternalPackages: ["exceljs"],
+  experimental: {
+    // proxy.ts buffers request bodies and SILENTLY CUTS anything above this
+    // size (default 10 MB). The spreadsheet upload route accepts a 10 MB file
+    // plus form overhead (MAX_UPLOAD_REQUEST_BYTES in src/lib/import/limits);
+    // one byte more lets the route detect and refuse larger bodies instead of
+    // reading a truncated file. Server Actions keep their 1 MB limit.
+    proxyClientMaxBodySize: 10 * 1024 * 1024 + 64 * 1024 + 1,
+  },
   turbopack: {
     rules: {
       "*.css": {

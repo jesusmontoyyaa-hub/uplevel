@@ -13,8 +13,8 @@ select tests.login('maya');
 select results_eq($$insert into public.employees (organization_id, store_id, full_name)
   values (tests.org('northwind'), tests.store('Downtown'), 'Fictional Temp') returning full_name$$,
   array['Fictional Temp'], 'a manager can add an employee and read it back');
-select results_eq($$insert into public.performance_uploads (organization_id, store_id, original_file_name, file_format, file_size_bytes, sha256)
-  values (tests.org('northwind'), tests.store('Downtown'), 'nov.csv', 'csv', 10, repeat('9', 64)) returning original_file_name$$,
+select results_eq($$insert into public.performance_uploads (organization_id, store_id, original_file_name, file_format, file_size_bytes)
+  values (tests.org('northwind'), tests.store('Downtown'), 'nov.csv', 'csv', 10) returning original_file_name$$,
   array['nov.csv'], 'a manager can create an upload and read it back');
 
 select tests.login('eli');

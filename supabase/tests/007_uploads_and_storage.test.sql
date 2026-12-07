@@ -13,8 +13,8 @@ select ok(exists(
 ), 'storage.objects is protected against plain-SQL deletes');
 
 select tests.login('maya');
-insert into public.performance_uploads (organization_id, store_id, original_file_name, file_format, file_size_bytes, sha256)
-values (tests.org('northwind'), tests.store('Downtown'), '../../etc/passwd.csv', 'csv', 1200, repeat('1', 64))
+insert into public.performance_uploads (organization_id, store_id, original_file_name, file_format, file_size_bytes)
+values (tests.org('northwind'), tests.store('Downtown'), '../../etc/passwd.csv', 'csv', 1200)
 returning id as upload_id, storage_path as upload_path \gset
 
 select is(:'upload_path', tests.org('northwind')::text || '/' || :'upload_id' || '/source',
@@ -24,14 +24,14 @@ select is((select file_expires_at from public.performance_uploads where id = :'u
 select is((select uploaded_by from public.performance_uploads where id = :'upload_id'), tests.uid('maya'),
   'the uploader is recorded automatically');
 
-select throws_ok($$insert into public.performance_uploads (organization_id, original_file_name, file_format, file_size_bytes, sha256, file_expires_at)
-  values (tests.org('northwind'), 'x.csv', 'csv', 10, repeat('2', 64), now() + interval '5 years')$$,
+select throws_ok($$insert into public.performance_uploads (organization_id, original_file_name, file_format, file_size_bytes, file_expires_at)
+  values (tests.org('northwind'), 'x.csv', 'csv', 10, now() + interval '5 years')$$,
   '42501', null, 'the app cannot choose its own expiry date');
-select throws_ok($$insert into public.performance_uploads (organization_id, original_file_name, file_format, file_size_bytes, sha256, uploaded_by)
-  values (tests.org('northwind'), 'x.csv', 'csv', 10, repeat('2', 64), tests.uid('rory'))$$,
+select throws_ok($$insert into public.performance_uploads (organization_id, original_file_name, file_format, file_size_bytes, uploaded_by)
+  values (tests.org('northwind'), 'x.csv', 'csv', 10, tests.uid('rory'))$$,
   '42501', null, 'the app cannot pretend someone else uploaded a file');
-select throws_ok($$insert into public.performance_uploads (organization_id, original_file_name, file_format, file_size_bytes, sha256)
-  values (tests.org('northwind'), 'big.xlsx', 'xlsx', 10485761, repeat('3', 64))$$,
+select throws_ok($$insert into public.performance_uploads (organization_id, original_file_name, file_format, file_size_bytes)
+  values (tests.org('northwind'), 'big.xlsx', 'xlsx', 10485761)$$,
   '23514', null, 'files over 10 MB are rejected');
 
 -- Storage objects ---------------------------------------------------------------------------------
@@ -96,8 +96,8 @@ select tests.login('olivia');
 select throws_ok($$update public.organizations set upload_file_retention_days = 60 where id = tests.org('northwind')$$,
   '23514', null, 'retention cannot exceed 30 days');
 update public.organizations set upload_file_retention_days = 7 where id = tests.org('northwind');
-insert into public.performance_uploads (organization_id, original_file_name, file_format, file_size_bytes, sha256)
-values (tests.org('northwind'), 'short.csv', 'csv', 10, repeat('4', 64)) returning id as short_id \gset
+insert into public.performance_uploads (organization_id, original_file_name, file_format, file_size_bytes)
+values (tests.org('northwind'), 'short.csv', 'csv', 10) returning id as short_id \gset
 select is((select file_expires_at from public.performance_uploads where id = :'short_id'), now() + interval '7 days',
   'a business can choose a shorter retention period');
 
