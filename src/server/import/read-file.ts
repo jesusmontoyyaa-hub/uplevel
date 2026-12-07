@@ -1,5 +1,5 @@
 import "server-only";
-import { inflateRawSync } from "node:zlib";
+import { crc32, inflateRawSync } from "node:zlib";
 import ExcelJS from "exceljs";
 import Papa from "papaparse";
 import {
@@ -9,7 +9,6 @@ import {
   MAX_COLUMNS,
   MAX_DATA_ROWS,
   MAX_SHEET_ROWS,
-  zipEntryDataOffset,
 } from "@/lib/import";
 
 /**
@@ -90,26 +89,31 @@ function readCsv(bytes: Uint8Array, encoding: string): ReadResult {
   return { ok: true, format: "csv", rows, sheetName: null };
 }
 
-/** Unpack every zip part with a cap of its declared size: a lying part fails. */
+/**
+ * Unpack every zip part with a cap of its declared size: a part that lies
+ * about its size, or whose checksum doesn't match, fails. ExcelJS then reads
+ * these same bytes (inspectZip makes sure it can only see the same parts).
+ */
 function verifyZipParts(bytes: Uint8Array): { ok: true } | { ok: false; message: string } {
+  const damaged = { ok: false, message: "The Excel file is damaged or incomplete." } as const;
   const zip = inspectZip(bytes);
   if (!zip.ok) return zip;
   if (zip.worksheetCount === 0) return { ok: false, message: "This workbook has no worksheets." };
   for (const entry of zip.entries) {
-    const start = zipEntryDataOffset(bytes, entry);
-    if (start === null) return { ok: false, message: "The Excel file is damaged or incomplete." };
-    const data = bytes.subarray(start, start + entry.compressedSize);
+    const data = bytes.subarray(entry.dataOffset, entry.dataOffset + entry.compressedSize);
+    let unpacked: Uint8Array;
     if (entry.method === 0) {
-      if (entry.compressedSize !== entry.uncompressedSize) return { ok: false, message: "The Excel file is damaged or incomplete." };
-      continue;
+      if (entry.compressedSize !== entry.uncompressedSize) return damaged;
+      unpacked = data;
+    } else {
+      try {
+        unpacked = inflateRawSync(data, { maxOutputLength: Math.max(1, entry.uncompressedSize) });
+      } catch {
+        return { ok: false, message: "The Excel file is damaged, or unpacks to more data than it declares." };
+      }
+      if (unpacked.length !== entry.uncompressedSize) return damaged;
     }
-    let size: number;
-    try {
-      size = inflateRawSync(data, { maxOutputLength: Math.max(1, entry.uncompressedSize) }).length;
-    } catch {
-      return { ok: false, message: "The Excel file is damaged, or unpacks to more data than it declares." };
-    }
-    if (size !== entry.uncompressedSize) return { ok: false, message: "The Excel file is damaged or incomplete." };
+    if (crc32(unpacked) !== entry.crc32) return damaged;
   }
   return { ok: true };
 }
